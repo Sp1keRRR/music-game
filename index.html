@@ -758,13 +758,11 @@ function showResults() {
   });
 }
 
-// === СОХРАНЕНИЕ ОЧКОВ ОДИНОЧНОЙ ИГРЫ (С ЛОГИРОВАНИЕМ) ===
+// === СОХРАНЕНИЕ ОЧКОВ ОДИНОЧНОЙ ИГРЫ ===
 async function saveAndShowLeaderboard() {
   console.log("=== Сохранение результата ===");
   console.log("Имя:", playerName);
   console.log("Очки:", score);
-  console.log("Тип очков:", typeof score);
-  console.log("playerId:", playerId);
   
   if (!db) {
     console.error("❌ Firebase не инициализирован");
@@ -774,17 +772,14 @@ async function saveAndShowLeaderboard() {
   }
   
   if (!playerName || playerName.trim() === '') {
-    console.warn("⚠️ Пустое имя, используем 'Игрок'");
     playerName = 'Игрок';
   }
   
   if (typeof score !== 'number' || isNaN(score)) {
-    console.warn("⚠️ Очки не число:", score, "— обнуляем");
     score = 0;
   }
   
   if (score > 500) {
-    console.warn("⚠️ Очки больше 500, обрезаем до 500");
     score = 500;
   }
   
@@ -794,19 +789,13 @@ async function saveAndShowLeaderboard() {
     date: Date.now() 
   };
   
-  console.log("Данные для записи:", scoreData);
-  
   try {
     const newRef = db.ref('scores').push();
-    console.log("Создан новый ключ:", newRef.key);
-    
     await newRef.set(scoreData);
     console.log("✅ Результат успешно сохранён!");
   } catch (e) {
     console.error("❌ Ошибка сохранения:", e);
-    console.error("Код ошибки:", e.code);
-    console.error("Сообщение:", e.message);
-    alert("Ошибка сохранения: " + e.message + "\n\nПроверьте Firebase Rules!");
+    alert("Ошибка сохранения: " + e.message);
   }
   
   showLeaderboard();
@@ -1573,18 +1562,8 @@ async function nextMultiplayerSong() {
   }
 }
 
+// === ИСПРАВЛЕНИЕ: АТОМАРНАЯ ТРАНЗАКЦИЯ ДЛЯ ЗАЩИТЫ ОТ ДВОЙНОГО НАЧИСЛЕНИЯ ===
 async function saveWinnerAndShowResults(room) {
-  const processedRef = db.ref(`processedRooms/${currentRoomId}`);
-  try {
-    const alreadyProcessed = (await processedRef.once('value')).val();
-    if (alreadyProcessed) {
-      showMultiplayerResults(room);
-      return;
-    }
-  } catch (e) {
-    console.log("Ошибка проверки processedRooms:", e);
-  }
-  
   const players = Object.entries(room.players)
     .map(([id, data]) => ({ id, ...data }));
   
@@ -1602,17 +1581,28 @@ async function saveWinnerAndShowResults(room) {
   
   const topPlayers = players.filter(p => (p.score || 0) === maxScore);
   
+  // Победа начисляется ТОЛЬКО если есть единственный победитель
   if (topPlayers.length === 1) {
     const winner = topPlayers[0];
+    const processedRef = db.ref(`processedRooms/${currentRoomId}`);
     
     try {
-      await processedRef.set(true);
-    } catch (e) {
-      console.log("Ошибка пометки processedRooms:", e);
-    }
-    
-    if (db) {
-      try {
+      // ⚡ АТОМАРНАЯ ТРАНЗАКЦИЯ — только один клиент сможет пометить комнату
+      const result = await processedRef.transaction(currentData => {
+        if (currentData !== null) {
+          // Уже обработано другим клиентом — отменяем транзакцию
+          return;
+        }
+        // Мы первые — помечаем комнату как обработанную
+        return true;
+      });
+      
+      // result.committed === true только если мы УСПЕШНО записали значение
+      // (т.е. мы были первыми, кто пометил комнату)
+      if (result.committed) {
+        console.log(`✅ Игрок ${winner.name} получил победу (мы первые пометили комнату)`);
+        
+        // Начисляем ровно 1 победу
         await db.ref(`multiplayerWins/${winner.id}`).transaction(data => {
           if (data === null) {
             return { name: winner.name, wins: 1 };
@@ -1620,9 +1610,11 @@ async function saveWinnerAndShowResults(room) {
             return { name: winner.name, wins: (data.wins || 0) + 1 };
           }
         });
-      } catch (e) {
-        console.log("Ошибка сохранения победы:", e);
+      } else {
+        console.log(`⏭️ Комната уже обработана другим клиентом — победу не начисляем`);
       }
+    } catch (e) {
+      console.log("Ошибка обработки победы:", e);
     }
   }
   
