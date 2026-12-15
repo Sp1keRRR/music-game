@@ -639,7 +639,7 @@ async function showLeaderboard() {
 }
 
 // ============================================================
-// === МУЛЬТИПЛЕЕР ===
+// === МУЛЬТИПЛЕЕР (ИСПРАВЛЕННАЯ ЛОГИКА ТАЙМЕРА) ===
 // ============================================================
 let currentRoomId = null;
 let isHost = false;
@@ -652,10 +652,15 @@ let currentMpSongIndex = -1;
 let mpAnsweredThisRound = false;
 let notificationCallback = null;
 
-// ФЛАГИ СОСТОЯНИЙ (ключевое исправление!)
 let enteredCountdown = false;
 let enteredGame = false;
 let countdownInterval = null;
+
+// КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: отдельный интервал для проверки matchmaking
+let matchmakingCheckInterval = null;
+let cachedQueueData = null; // Кэшированные данные очереди
+let soloTriggered = false; // Флаг, чтобы не запускать одиночную игру повторно
+let roomCreationTriggered = false; // Флаг для создания комнаты
 
 function enterMatchmaking() {
   playerName = document.getElementById('player-name').value.trim() || 'Игрок';
@@ -668,6 +673,10 @@ function enterMatchmaking() {
   
   showScreen('matchmaking-screen');
   
+  // Сбрасываем флаги
+  soloTriggered = false;
+  roomCreationTriggered = false;
+  
   db.ref(`matchmaking/queue/${playerId}`).set({
     name: playerName,
     timestamp: Date.now()
@@ -675,6 +684,7 @@ function enterMatchmaking() {
     db.ref(`matchmaking/queue/${playerId}`).onDisconnect().remove();
     startQueueListener();
     startAssignmentListener();
+    startMatchmakingCheckInterval(); // Запускаем периодическую проверку
   }).catch(err => {
     console.error("Ошибка входа в очередь:", err);
     alert('Ошибка подключения. Попробуйте ещё раз.');
@@ -682,33 +692,48 @@ function enterMatchmaking() {
   });
 }
 
-function startQueueListener() {
-  if (queueListener) db.ref('matchmaking/queue').off('value', queueListener);
+// КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: периодическая проверка каждую секунду
+function startMatchmakingCheckInterval() {
+  if (matchmakingCheckInterval) {
+    clearInterval(matchmakingCheckInterval);
+  }
   
-  queueListener = db.ref('matchmaking/queue').on('value', snapshot => {
-    const queue = snapshot.val() || {};
-    const players = Object.entries(queue)
-      .map(([id, data]) => ({ id, ...data }))
-      .sort((a, b) => a.timestamp - b.timestamp);
+  matchmakingCheckInterval = setInterval(() => {
+    if (!cachedQueueData) return;
     
+    const players = cachedQueueData;
     const myIndex = players.findIndex(p => p.id === playerId);
     
     if (myIndex === -1) {
+      // Нас удалили из очереди (в комнате или отменили)
       return;
     }
     
     const isLeader = myIndex === 0;
     const now = Date.now();
     
-    updateMatchmakingUI(players.length, players, myIndex, now);
+    // Обновляем UI
+    updateMatchmakingUI(players.length, players, now);
     
+    // Логика только для лидера
     if (isLeader) {
       handleLeaderLogic(players, now);
     }
+  }, 1000); // Каждую секунду
+}
+
+function startQueueListener() {
+  if (queueListener) db.ref('matchmaking/queue').off('value', queueListener);
+  
+  queueListener = db.ref('matchmaking/queue').on('value', snapshot => {
+    const queue = snapshot.val() || {};
+    cachedQueueData = Object.entries(queue)
+      .map(([id, data]) => ({ id, ...data }))
+      .sort((a, b) => a.timestamp - b.timestamp);
   });
 }
 
-function updateMatchmakingUI(count, players, myIndex, now) {
+function updateMatchmakingUI(count, players, now) {
   document.getElementById('mm-count').textContent = count;
   const timerEl = document.getElementById('mm-timer');
   
@@ -734,16 +759,19 @@ function updateMatchmakingUI(count, players, myIndex, now) {
 }
 
 function handleLeaderLogic(players, now) {
-  if (players.length >= 3) {
+  if (players.length >= 3 && !roomCreationTriggered) {
+    roomCreationTriggered = true;
     createRoom(players.slice(0, 3));
-  } else if (players.length === 2) {
+  } else if (players.length === 2 && !roomCreationTriggered) {
     const waitTime = 15000 - (now - players[1].timestamp);
     if (waitTime <= 0) {
+      roomCreationTriggered = true;
       createRoom(players.slice(0, 2));
     }
-  } else if (players.length === 1) {
+  } else if (players.length === 1 && !soloTriggered) {
     const waitTime = 15000 - (now - players[0].timestamp);
     if (waitTime <= 0) {
+      soloTriggered = true;
       startSoloFromMatchmaking();
     }
   }
@@ -761,6 +789,12 @@ function startAssignmentListener() {
 }
 
 async function createRoom(players) {
+  // Останавливаем проверку matchmaking
+  if (matchmakingCheckInterval) {
+    clearInterval(matchmakingCheckInterval);
+    matchmakingCheckInterval = null;
+  }
+  
   if (queueListener) {
     db.ref('matchmaking/queue').off('value', queueListener);
     queueListener = null;
@@ -805,6 +839,12 @@ async function createRoom(players) {
 }
 
 async function enterRoom(roomId) {
+  // Останавливаем проверку matchmaking
+  if (matchmakingCheckInterval) {
+    clearInterval(matchmakingCheckInterval);
+    matchmakingCheckInterval = null;
+  }
+  
   currentRoomId = roomId;
   
   if (queueListener) {
@@ -823,7 +863,6 @@ async function enterRoom(roomId) {
 }
 
 function enterLobby(roomId) {
-  // Сбрасываем флаги состояний при входе в новую комнату
   enteredCountdown = false;
   enteredGame = false;
   currentMpSongIndex = -1;
@@ -850,10 +889,8 @@ function enterLobby(roomId) {
       return;
     }
     
-    // === КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: проверка количества игроков ===
     const playerCount = Object.keys(room.players).length;
     
-    // Если в комнате остался только 1 игрок (и это не финал)
     if (playerCount === 1 && room.state !== 'finished') {
       if (roomListener) {
         db.ref(`rooms/${roomId}`).off('value', roomListener);
@@ -878,7 +915,6 @@ function enterLobby(roomId) {
       return;
     }
     
-    // Передача хоста, если текущий хост вышел
     if (room.hostId && !room.players[room.hostId]) {
       const remainingPlayers = Object.keys(room.players);
       if (remainingPlayers.length > 0) {
@@ -890,33 +926,27 @@ function enterLobby(roomId) {
     
     updateLobbyUI(room);
     
-    // Хост загружает треки
     if (isHost && room.state === 'lobby' && (!room.songs || room.songs.length === 0)) {
       loadMultiplayerSongs(roomId);
     }
     
-    // Переход в countdown (только один раз!)
     if (room.state === 'countdown' && !enteredCountdown) {
       enteredCountdown = true;
       enteredGame = false;
       enterCountdown(room);
     }
     
-    // Переход в игру
     if (room.state === 'playing') {
       if (!enteredGame) {
         enteredGame = true;
         enterMultiplayerGame(room);
       } else if (room.currentSongIndex !== currentMpSongIndex) {
-        // Сменилась песня — начинаем новый раунд
         startMultiplayerRound(room);
       }
-      // Обновляем UI ответов
       updateMpAnsweredUI(room);
       updateMpPlayersUI(room);
     }
     
-    // Финал
     if (room.state === 'finished') {
       if (countdownInterval) {
         clearInterval(countdownInterval);
@@ -980,7 +1010,6 @@ async function loadMultiplayerSongs(roomId) {
 }
 
 function enterCountdown(room) {
-  // Очищаем предыдущий интервал, если был
   if (countdownInterval) {
     clearInterval(countdownInterval);
     countdownInterval = null;
@@ -1197,121 +1226,4 @@ function showMultiplayerResults(room) {
   showScreen('mp-result-screen');
   
   const players = Object.entries(room.players)
-    .map(([id, data]) => ({ id, ...data }))
-    .sort((a, b) => (b.score || 0) - (a.score || 0));
-  
-  const list = document.getElementById('mp-results-list');
-  list.innerHTML = '';
-  players.forEach((p, i) => {
-    const div = document.createElement('div');
-    let rankClass = i === 0 ? 'top1' : i === 1 ? 'top2' : i === 2 ? 'top3' : '';
-    if (p.id === playerId) rankClass += ' me';
-    const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i+1}.`;
-    div.className = `lb-item ${rankClass}`;
-    div.innerHTML = `<span class="lb-rank">${medal}</span><span class="lb-name">${escapeHtml(p.name)}</span><span class="lb-score">${p.score || 0}</span>`;
-    list.appendChild(div);
-  });
-}
-
-async function leaveMatchmaking() {
-  if (queueListener) {
-    db.ref('matchmaking/queue').off('value', queueListener);
-    queueListener = null;
-  }
-  if (assignmentListener) {
-    db.ref(`matchmaking/assignments/${playerId}`).off('value', assignmentListener);
-    assignmentListener = null;
-  }
-  
-  try { await db.ref(`matchmaking/queue/${playerId}`).remove(); } catch (e) {}
-  try { await db.ref(`matchmaking/assignments/${playerId}`).remove(); } catch (e) {}
-  try { await db.ref(`matchmaking/queue/${playerId}`).onDisconnect().cancel(); } catch (e) {}
-  
-  showScreen('start-screen');
-}
-
-async function leaveMultiplayer() {
-  if (roomListener) {
-    db.ref(`rooms/${currentRoomId}`).off('value', roomListener);
-    roomListener = null;
-  }
-  if (countdownInterval) {
-    clearInterval(countdownInterval);
-    countdownInterval = null;
-  }
-  if (mpTimerInterval) {
-    clearInterval(mpTimerInterval);
-    mpTimerInterval = null;
-  }
-  
-  if (currentRoomId) {
-    try {
-      await db.ref(`rooms/${currentRoomId}/players/${playerId}`).remove();
-      await db.ref(`rooms/${currentRoomId}/players/${playerId}`).onDisconnect().cancel();
-    } catch (e) {}
-  }
-  
-  audio.pause();
-  currentRoomId = null;
-  enteredCountdown = false;
-  enteredGame = false;
-  currentMpSongIndex = -1;
-  
-  showScreen('start-screen');
-}
-
-function startSoloFromMatchmaking() {
-  if (queueListener) {
-    db.ref('matchmaking/queue').off('value', queueListener);
-    queueListener = null;
-  }
-  if (assignmentListener) {
-    db.ref(`matchmaking/assignments/${playerId}`).off('value', assignmentListener);
-    assignmentListener = null;
-  }
-  
-  db.ref(`matchmaking/queue/${playerId}`).remove().catch(() => {});
-  db.ref(`matchmaking/queue/${playerId}`).onDisconnect().cancel().catch(() => {});
-  
-  showNotification(
-    'Одиночная игра',
-    'Другие игроки не найдены. Запускаем одиночную игру.',
-    () => {
-      initGame();
-    }
-  );
-}
-
-function showNotification(title, text, callback) {
-  document.getElementById('notification-title').textContent = title;
-  document.getElementById('notification-text').textContent = text;
-  notificationCallback = callback;
-  showScreen('notification-screen');
-}
-
-function handleNotificationOk() {
-  if (notificationCallback) {
-    const cb = notificationCallback;
-    notificationCallback = null;
-    cb();
-  }
-}
-
-document.getElementById('mp-answer').addEventListener('keypress', e => {
-  if (e.key === 'Enter') submitMultiplayerAnswer();
-});
-
-document.getElementById('answer').addEventListener('keypress', e => {
-  if (e.key === 'Enter') submitAnswer();
-});
-
-window.addEventListener('beforeunload', () => {
-  if (currentRoomId) {
-    db.ref(`rooms/${currentRoomId}/players/${playerId}`).remove();
-  }
-  db.ref(`matchmaking/queue/${playerId}`).remove();
-  db.ref(`matchmaking/assignments/${playerId}`).remove();
-});
-</script>
-</body>
-</html>
+    .map
