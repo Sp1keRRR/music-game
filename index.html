@@ -128,13 +128,6 @@
     transition: width 0.3s;
     width: 0%;
   }
-  .file-item {
-    background: rgba(255,255,255,0.1);
-    padding: 12px;
-    border-radius: 10px;
-    margin: 8px 0;
-    width: 100%;
-  }
   .leaderboard { width: 100%; margin-top: 15px; }
   .lb-item {
     background: rgba(255,255,255,0.08);
@@ -154,24 +147,38 @@
   .lb-name { flex: 1; margin-left: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lb-score { font-weight: bold; color: #ffd93d; }
   .lb-item.top1 .lb-score, .lb-item.top2 .lb-score { color: #000; }
+  .answered-list {
+    margin-top: 10px;
+    text-align: center;
+    min-height: 24px;
+    font-size: 14px;
+    color: #4ade80;
+  }
+  .countdown-big {
+    font-size: 72px;
+    font-weight: 900;
+    color: #ffd93d;
+    margin: 20px 0;
+    text-shadow: 0 4px 15px rgba(0,0,0,0.5);
+  }
 </style>
 </head>
 <body>
 
+<!-- СТАРТОВЫЙ ЭКРАН -->
 <div id="start-screen" class="screen active">
   <h1>🎵 Угадай мелодию</h1>
   <p style="text-align:center; margin-bottom:20px; opacity:0.9; font-size: 15px;">
-    База: <b>500+ реальных хитов</b><br>
-    Буквы открываются <b>случайно</b> каждые 5 сек.<br>
-    Соревнуйся с другими игроками!
+    База: <b>300+ реальных хитов</b><br>
+    Буквы открываются случайно каждые 5 сек.
   </p>
-  <input type="text" id="player-name" placeholder="Ваше имя для лидерборда" maxlength="20" style="margin-bottom: 15px;">
-  <button id="start-btn" onclick="initGame()">▶ Играть (случайные 5 треков)</button>
+  <input type="text" id="player-name" placeholder="Ваше имя" maxlength="20" style="margin-bottom: 15px;">
+  <button id="start-btn" onclick="initGame()">▶ Одиночная игра</button>
+  <button class="secondary" onclick="enterMatchmaking()">👥 Мультиплеер</button>
   <button class="secondary" onclick="showLeaderboardOnly()">🏆 Таблица лидеров</button>
-  <button class="secondary" onclick="document.getElementById('file-input').click()">📁 Загрузить свои MP3</button>
-  <input type="file" id="file-input" accept="audio/*" multiple style="display:none" onchange="handleFiles(event)">
 </div>
 
+<!-- ЗАГРУЗКА (одиночная) -->
 <div id="loading-screen" class="screen">
   <h1>📡 Загрузка</h1>
   <p style="margin-top: 10px; opacity: 0.9;">Ищем 5 случайных хитов...</p>
@@ -180,14 +187,7 @@
   <p id="loading-status" style="margin-top: 15px; font-size: 14px; opacity: 0.7;">Загружено: 0 / 5</p>
 </div>
 
-<div id="upload-screen" class="screen">
-  <h1>📝 Ваши треки</h1>
-  <p class="hint" style="margin-bottom:15px;">Укажите исполнителя для каждого файла:</p>
-  <div id="file-list" style="width:100%;"></div>
-  <button onclick="startCustomGame()" style="margin-top:15px;">🎮 Начать игру</button>
-  <button class="secondary" onclick="location.reload()">← Назад</button>
-</div>
-
+<!-- ИГРОВОЙ ЭКРАН (одиночный) -->
 <div id="game-screen" class="screen">
   <div class="info">
     <span>🎵 <span id="song-num">1</span>/5</span>
@@ -198,9 +198,10 @@
   <div class="feedback" id="feedback"></div>
   <input type="text" id="answer" placeholder="Кто исполняет?" autocomplete="off" autocapitalize="off">
   <button onclick="submitAnswer()">✔ Ответить</button>
-  <button class="secondary" onclick="skipSong()">Не знаю →</button>
+  <button class="secondary" onclick="skipSong()">Не знаю, показать ответ →</button>
 </div>
 
+<!-- РЕЗУЛЬТАТЫ (одиночные) -->
 <div id="result-screen" class="screen">
   <h1>🏆 Результат</h1>
   <div class="big-score"><span id="final-score">0</span></div>
@@ -210,11 +211,61 @@
   <button class="secondary" onclick="location.reload()">🔄 Играть ещё раз</button>
 </div>
 
+<!-- ЛИДЕРБОРД -->
 <div id="leaderboard-screen" class="screen">
   <h1>🏆 Таблица лидеров</h1>
   <p style="opacity: 0.8; margin-bottom: 10px;">Топ-20 игроков</p>
   <div id="leaderboard-list" class="leaderboard"></div>
-  <button onclick="location.reload()" style="margin-top: 20px;">🔄 Играть ещё раз</button>
+  <button onclick="location.reload()" style="margin-top: 20px;">🔄 В главное меню</button>
+</div>
+
+<!-- ПОДБОР МУЛЬТИПЛЕЕРА -->
+<div id="matchmaking-screen" class="screen">
+  <h1>👥 Поиск игроков</h1>
+  <div class="loader"></div>
+  <p style="margin-top: 20px; font-size: 20px;">В очереди: <b><span id="mm-count">1</span></b></p>
+  <p id="mm-timer" style="margin-top: 10px; opacity: 0.8; font-size: 15px;">Ожидание игроков...</p>
+  <p class="hint" style="margin-top: 20px;">
+    Игра начинается, когда наберётся 3 игрока.<br>
+    Если за 15 секунд найдётся только 2 — игра начнётся вдвоём.<br>
+    Если за 15 секунд вы останетесь один — запустится одиночная игра.
+  </p>
+  <button class="secondary" onclick="leaveMatchmaking()" style="margin-top: 20px;">Отмена</button>
+</div>
+
+<!-- ЛОББИ МУЛЬТИПЛЕЕРА -->
+<div id="lobby-screen" class="screen">
+  <h1>🎮 Комната</h1>
+  <p id="lobby-status" style="margin-bottom: 15px; opacity: 0.9; text-align: center;">Ожидание...</p>
+  <div id="lobby-players" class="leaderboard"></div>
+</div>
+
+<!-- ОБРАТНЫЙ ОТСЧЁТ ПЕРЕД ИГРОЙ -->
+<div id="countdown-screen" class="screen">
+  <h1>🎮 Игра начинается!</h1>
+  <div class="countdown-big" id="countdown-number">3</div>
+  <div id="countdown-players" class="leaderboard"></div>
+</div>
+
+<!-- МУЛЬТИПЛЕЕРНАЯ ИГРА -->
+<div id="mp-game-screen" class="screen">
+  <div class="info">
+    <span>🎵 <span id="mp-song-num">1</span>/5</span>
+    <span class="timer">⏱ <span id="mp-time">20</span>с</span>
+  </div>
+  <div class="letters" id="mp-letters"></div>
+  <div class="feedback" id="mp-feedback"></div>
+  <input type="text" id="mp-answer" placeholder="Кто исполняет?" autocomplete="off" autocapitalize="off">
+  <button id="mp-submit-btn" onclick="submitMultiplayerAnswer()">✔ Ответить</button>
+  <div id="mp-answered" class="answered-list"></div>
+  <div id="mp-players" class="leaderboard"></div>
+</div>
+
+<!-- РЕЗУЛЬТАТЫ МУЛЬТИПЛЕЕРА -->
+<div id="mp-result-screen" class="screen">
+  <h1>🏆 Результаты игры</h1>
+  <div id="mp-results-list" class="leaderboard"></div>
+  <button onclick="leaveMultiplayer()" style="margin-top: 20px;">🔄 В главное меню</button>
 </div>
 
 <audio id="audio"></audio>
@@ -223,7 +274,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 
 <script>
-// ✅ ВАШ КОНФИГ FIREBASE
+// === FIREBASE ===
 const firebaseConfig = {
   apiKey: "AIzaSyAazc-JywfejvwbXm72n1oNcGv4RuTYfzg",
   authDomain: "music-game-24193.firebaseapp.com",
@@ -239,23 +290,42 @@ try {
   firebase.initializeApp(firebaseConfig);
   db = firebase.database();
 } catch (e) {
-  console.log("Firebase ошибка инициализации:", e);
+  console.log("Firebase ошибка:", e);
 }
 
-// === НОВАЯ ФУНКЦИЯ: Нормализация текста ===
-// Убирает акценты (é -> e), заменяёт Ё на Е, оставляет только буквы, цифры, пробелы, -, !, ?
+// === ИДЕНТИФИКАТОР ИГРОКА ===
+let playerId = localStorage.getItem('playerId') || 'p_' + Math.random().toString(36).substr(2, 9);
+localStorage.setItem('playerId', playerId);
+
+// === НОРМАЛИЗАЦИЯ ===
 function normalizeText(text) {
   if (!text) return "";
   return text
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "") // Убирает диакритические знаки (accent marks)
-    .replace(/Ё/g, 'Е').replace(/ё/g, 'е') // Обработка русской Ё
-    .replace(/[^a-zA-Zа-яА-Я0-9\s\-!?]/g, '') // Оставляем только разрешённые символы
-    .replace(/\s+/g, ' ') // Заменяем множественные пробелы на один
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/Ё/g, 'Е').replace(/ё/g, 'е')
+    .replace(/[^a-zA-Zа-яА-Я0-9\s\-!?]/g, '')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text || '';
+  return div.innerHTML;
+}
+
+function shuffle(array) {
+  const arr = [...array];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// === БАЗА ПЕСЕН ===
 const MUSIC_QUERIES = [
-  "Кино Группа крови", "Кино Звезда по имени Солнце", "Кино Перемен", "Кино Пачка сигарет",
+  "Кино Группа крови", "Кино Звезда по имени Солнце", "Кино Перемен", "Кино Пачка сигарет", "Кино Кукушка",
   "Наутилус Помпилиус Скованные одной цепью", "Наутилус Помпилиус Крылья",
   "Сплин Мое сердце", "Сплин Романс", "Сплин Выхода нет",
   "Би-2 Полковнику никто не пишет", "Би-2 Серебро", "Би-2 Мой рок-н-ролл",
@@ -298,7 +368,7 @@ const MUSIC_QUERIES = [
   "Shakira Hips Dont Lie", "Rihanna Umbrella", "Beyonce Crazy In Love",
   "Lady Gaga Poker Face", "Katy Perry Firework", "Taylor Swift Shake It Off",
   "Justin Bieber Baby", "One Direction What Makes You Beautiful", "Drake Gods Plan",
-  "BTS Dynamite", "BTS Butter", "BLACKPINK Ddu-Du Ddu-Du", "TWICE What Is Love",
+  "BTS Dynamite", "BTS Butter", "BLACKPINK Ddu-Du Ddu-Du",
   "Luis Fonsi Despacito", "Bad Bunny Dakiti", "J Balvin Mi Gente",
   "Arctic Monkeys Do I Wanna Know", "The Killers Mr Brightside",
   "The White Stripes Seven Nation Army", "Gotye Somebody That I Used To Know",
@@ -307,6 +377,7 @@ const MUSIC_QUERIES = [
   "Stromae Papaoutai", "Indila Dernière Danse", "Edith Piaf La Vie en Rose"
 ];
 
+// === ОДИНОЧНАЯ ИГРА ===
 let currentTracks = [];
 let currentSongIndex = 0;
 let score = 0;
@@ -314,19 +385,18 @@ let timeLeft = 20;
 let timerInterval = null;
 let revealInterval = null;
 let revealedCount = 0;
-let currentHiddenIndices = []; // Массив для случайного открытия букв
+let currentHiddenIndices = [];
 let currentArtist = "";
 let songResults = [];
-let playerName = "";
+let playerName = localStorage.getItem('playerName') || '';
 const audio = document.getElementById('audio');
 
-function shuffle(array) {
-  const arr = [...array];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
+// Восстанавливаем имя
+if (playerName) {
+  setTimeout(() => {
+    const nameInput = document.getElementById('player-name');
+    if (nameInput) nameInput.value = playerName;
+  }, 100);
 }
 
 async function tryLoadTrack(query) {
@@ -336,10 +406,8 @@ async function tryLoadTrack(query) {
     if (!response.ok) return null;
     const data = await response.json();
     if (data.results?.length > 0 && data.results[0].previewUrl) {
-      // Сразу нормализуем имя артиста при загрузке
-      const rawArtist = data.results[0].artistName;
       return { 
-        artist: normalizeText(rawArtist), 
+        artist: normalizeText(data.results[0].artistName), 
         trackName: data.results[0].trackName, 
         url: data.results[0].previewUrl 
       };
@@ -350,6 +418,7 @@ async function tryLoadTrack(query) {
 
 async function initGame() {
   playerName = document.getElementById('player-name').value.trim() || 'Игрок';
+  localStorage.setItem('playerName', playerName);
   document.getElementById('start-screen').classList.remove('active');
   document.getElementById('loading-screen').classList.add('active');
   document.getElementById('start-btn').disabled = true;
@@ -388,50 +457,12 @@ async function initGame() {
   loadSong();
 }
 
-let uploadedFiles = [];
-function handleFiles(e) {
-  playerName = document.getElementById('player-name').value.trim() || 'Игрок';
-  uploadedFiles = Array.from(e.target.files).slice(0, 10);
-  if (uploadedFiles.length === 0) return;
-  const list = document.getElementById('file-list');
-  list.innerHTML = '';
-  uploadedFiles.forEach((f, i) => {
-    const div = document.createElement('div');
-    div.className = 'file-item';
-    div.innerHTML = `<div style="font-size:13px; opacity:0.8; margin-bottom:6px;">📄 ${f.name}</div>
-      <input type="text" class="artist-input" placeholder="Имя исполнителя" style="width:100%; padding:10px; border-radius:8px; border:none; background:rgba(255,255,255,0.2); color:#fff; font-size:16px;">`;
-    list.appendChild(div);
-  });
-  document.getElementById('start-screen').classList.remove('active');
-  document.getElementById('upload-screen').classList.add('active');
-}
-
-function startCustomGame() {
-  const inputs = document.querySelectorAll('.artist-input');
-  currentTracks = [];
-  let hasError = false;
-  inputs.forEach((inp, i) => {
-    const artist = inp.value.trim();
-    if (!artist) { hasError = true; inp.style.border = "2px solid #f87171"; } 
-    else { 
-      // Нормализуем и здесь, чтобы правила были едиными
-      currentTracks.push({ artist: normalizeText(artist), url: URL.createObjectURL(uploadedFiles[i]) }); 
-    }
-  });
-  if (hasError) { alert("Укажите исполнителя для всех файлов!"); return; }
-  if (currentTracks.length > 5) currentTracks = shuffle(currentTracks).slice(0, 5);
-  currentSongIndex = 0; score = 0; songResults = [];
-  document.getElementById('upload-screen').classList.remove('active');
-  document.getElementById('game-screen').classList.add('active');
-  loadSong();
-}
-
 function loadSong() {
   clearInterval(timerInterval); clearInterval(revealInterval);
   const track = currentTracks[currentSongIndex];
-  currentArtist = track.artist; // Уже нормализован
+  currentArtist = track.artist;
   revealedCount = 0; timeLeft = 20;
-  currentHiddenIndices = []; // Сброс для новой песни
+  currentHiddenIndices = [];
   
   document.getElementById('song-num').textContent = currentSongIndex + 1;
   document.getElementById('score').textContent = score;
@@ -442,22 +473,17 @@ function loadSong() {
   
   const lettersDiv = document.getElementById('letters');
   lettersDiv.innerHTML = '';
-  
-  // Создаем квадратики и запоминаем индексы скрытых букв
   for (let i = 0; i < currentArtist.length; i++) {
     const ch = currentArtist[i];
     const el = document.createElement('div');
     el.className = 'letter hidden';
-    if (ch === ' ') { 
-      el.classList.add('space'); 
-    } else { 
+    if (ch === ' ') { el.classList.add('space'); } 
+    else { 
       el.textContent = ch.toUpperCase(); 
-      currentHiddenIndices.push(i); // Запоминаем индекс этой буквы
+      currentHiddenIndices.push(i);
     }
     lettersDiv.appendChild(el);
   }
-  
-  // Перемешиваем индексы для случайного открытия
   currentHiddenIndices = shuffle(currentHiddenIndices);
   
   audio.src = track.url;
@@ -466,15 +492,20 @@ function loadSong() {
   timerInterval = setInterval(() => {
     timeLeft--;
     document.getElementById('time').textContent = timeLeft;
-    if (timeLeft <= 0) { revealAll(); endSong(false); }
+    if (timeLeft <= 0) { 
+      revealAll(); 
+      document.getElementById('feedback').textContent = `Время вышло! Ответ: ${currentArtist}`;
+      document.getElementById('feedback').className = 'feedback bad';
+      endSong(false); 
+    }
   }, 1000);
   
   revealInterval = setInterval(() => {
     if (revealedCount < currentHiddenIndices.length) {
-      const indexToReveal = currentHiddenIndices[revealedCount];
+      const idx = currentHiddenIndices[revealedCount];
       const letters = document.querySelectorAll('#letters .letter');
-      letters[indexToReveal].classList.remove('hidden');
-      letters[indexToReveal].classList.add('revealed');
+      letters[idx].classList.remove('hidden');
+      letters[idx].classList.add('revealed');
       revealedCount++;
     }
   }, 5000);
@@ -489,11 +520,8 @@ function revealAll() {
 function submitAnswer() {
   const answer = document.getElementById('answer').value.trim();
   if (!answer) return;
-  
-  // Нормализуем ответ пользователя перед сравнением
   const normalizedAnswer = normalizeText(answer).toLowerCase();
   const normalizedArtist = currentArtist.toLowerCase();
-  
   const isCorrect = normalizedArtist.includes(normalizedAnswer) || normalizedAnswer.includes(normalizedArtist);
   
   if (isCorrect) {
@@ -503,6 +531,7 @@ function submitAnswer() {
     document.getElementById('feedback').textContent = `✔ Верно! +${points}`;
     document.getElementById('feedback').className = 'feedback good';
     songResults.push({ artist: currentArtist, correct: true, points: points });
+    revealAll();
     setTimeout(nextSong, 1500);
   } else {
     document.getElementById('feedback').textContent = '✖ Неверно, ещё раз';
@@ -514,7 +543,10 @@ function submitAnswer() {
 
 function skipSong() {
   songResults.push({ artist: currentArtist, correct: false, points: 0 });
-  nextSong();
+  revealAll();
+  document.getElementById('feedback').textContent = `Ответ: ${currentArtist}`;
+  document.getElementById('feedback').className = 'feedback bad';
+  setTimeout(nextSong, 2500);
 }
 
 function endSong(wasCorrect) {
@@ -522,8 +554,6 @@ function endSong(wasCorrect) {
   audio.pause();
   if (!wasCorrect) {
     songResults.push({ artist: currentArtist, correct: false, points: 0 });
-    document.getElementById('feedback').textContent = `Ответ: ${currentArtist}`;
-    document.getElementById('feedback').className = 'feedback bad';
     setTimeout(nextSong, 2500);
   }
 }
@@ -561,6 +591,7 @@ async function saveAndShowLeaderboard() {
 
 async function showLeaderboardOnly() {
   playerName = document.getElementById('player-name').value.trim() || 'Игрок';
+  localStorage.setItem('playerName', playerName);
   showLeaderboard();
 }
 
@@ -597,16 +628,494 @@ async function showLeaderboard() {
       list.appendChild(div);
     });
   } catch (e) {
-    console.log("Ошибка загрузки:", e);
-    list.innerHTML = '<p class="hint">Ошибка загрузки лидерборда. Проверьте правила Firebase.</p>';
+    console.log("Ошибка:", e);
+    list.innerHTML = '<p class="hint">Ошибка загрузки.</p>';
   }
 }
 
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
+// ============================================================
+// === МУЛЬТИПЛЕЕР ===
+// ============================================================
+let currentRoomId = null;
+let isHost = false;
+let roomData = null;
+let roomListener = null;
+let mpTimerInterval = null;
+let currentMpSongIndex = -1;
+let mpAnsweredThisRound = false;
+let mpStartTime = 0;
+
+function enterMatchmaking() {
+  playerName = document.getElementById('player-name').value.trim() || 'Игрок';
+  localStorage.setItem('playerName', playerName);
+  
+  if (!db) {
+    alert('База данных не подключена. Проверьте Firebase.');
+    return;
+  }
+  
+  document.getElementById('start-screen').classList.remove('active');
+  document.getElementById('matchmaking-screen').classList.add('active');
+  
+  db.ref(`matchmaking/queue/${playerId}`).set({
+    name: playerName,
+    timestamp: firebase.database.ServerValue.TIMESTAMP
+  }).then(() => {
+    db.ref(`matchmaking/queue/${playerId}`).onDisconnect().remove();
+    startMatchmakingListener();
+  });
 }
+
+function startMatchmakingListener() {
+  db.ref('matchmaking/queue').on('value', async snapshot => {
+    const queue = snapshot.val() || {};
+    const players = Object.entries(queue)
+      .map(([id, data]) => ({ id, ...data }))
+      .sort((a, b) => a.timestamp - b.timestamp);
+    
+    const myIndex = players.findIndex(p => p.id === playerId);
+    if (myIndex === -1) return; // Нас удалили (в комнате)
+    
+    const now = Date.now();
+    const myEntry = players[myIndex];
+    const timeInQueue = now - myEntry.timestamp;
+    
+    if (myIndex === 0) {
+      // Мы первые
+      if (players.length >= 3) {
+        await createRoom(players.slice(0, 3));
+      } else if (players.length === 2 && timeInQueue >= 15000) {
+        await createRoom(players.slice(0, 2));
+      } else if (players.length === 1 && timeInQueue >= 15000) {
+        await leaveMatchmaking();
+        initGame();
+      } else {
+        const secondsLeft = Math.max(0, 15 - Math.floor(timeInQueue / 1000));
+        updateMatchmakingUI(players.length, secondsLeft);
+      }
+    } else {
+      updateMatchmakingUI(players.length, 0);
+    }
+  });
+}
+
+function updateMatchmakingUI(count, secondsLeft) {
+  document.getElementById('mm-count').textContent = count;
+  const timerEl = document.getElementById('mm-timer');
+  if (count === 1) {
+    timerEl.textContent = secondsLeft > 0 ? `Одиночная игра через ${secondsLeft}с...` : 'Запуск одиночной игры...';
+  } else if (count === 2) {
+    timerEl.textContent = secondsLeft > 0 ? `Игра вдвоём через ${secondsLeft}с...` : 'Поиск 3-го игрока...';
+  } else {
+    timerEl.textContent = 'Поиск 3-го игрока...';
+  }
+}
+
+async function leaveMatchmaking() {
+  db.ref('matchmaking/queue').off('value');
+  try {
+    await db.ref(`matchmaking/queue/${playerId}`).remove();
+  } catch (e) {}
+}
+
+async function createRoom(players) {
+  const roomId = 'r_' + Math.random().toString(36).substr(2, 9);
+  currentRoomId = roomId;
+  isHost = players[0].id === playerId;
+  
+  const roomInit = {
+    hostId: players[0].id,
+    state: 'lobby',
+    createdAt: firebase.database.ServerValue.TIMESTAMP,
+    players: {},
+    songs: [],
+    currentSongIndex: 0,
+    currentSongStartTime: 0,
+    answered: {}
+  };
+  
+  players.forEach(p => {
+    roomInit.players[p.id] = { name: p.name, score: 0 };
+  });
+  
+  await db.ref(`rooms/${roomId}`).set(roomInit);
+  
+  for (const p of players) {
+    await db.ref(`matchmaking/queue/${p.id}`).remove();
+  }
+  
+  db.ref('matchmaking/queue').off('value');
+  enterLobby(roomId);
+}
+
+function enterLobby(roomId) {
+  document.getElementById('matchmaking-screen').classList.remove('active');
+  document.getElementById('lobby-screen').classList.add('active');
+  
+  roomListener = db.ref(`rooms/${roomId}`).on('value', snapshot => {
+    const room = snapshot.val();
+    if (!room) {
+      alert('Комната закрыта');
+      location.reload();
+      return;
+    }
+    
+    roomData = room;
+    updateLobbyUI(room);
+    
+    if (isHost && room.state === 'lobby' && (!room.songs || room.songs.length === 0)) {
+      loadMultiplayerSongs(roomId);
+    }
+    
+    if (room.state === 'countdown') {
+      enterCountdown(room);
+    }
+    
+    if (room.state === 'playing') {
+      enterMultiplayerGame(room);
+    }
+    
+    if (room.state === 'finished') {
+      showMultiplayerResults(room);
+    }
+  });
+  
+  db.ref(`rooms/${roomId}/players/${playerId}`).onDisconnect().remove();
+}
+
+function updateLobbyUI(room) {
+  const list = document.getElementById('lobby-players');
+  list.innerHTML = '';
+  Object.entries(room.players).forEach(([id, data]) => {
+    const div = document.createElement('div');
+    div.className = 'lb-item';
+    if (id === playerId) div.classList.add('me');
+    const hostMark = id === room.hostId ? ' 👑' : '';
+    div.innerHTML = `<span class="lb-name">${escapeHtml(data.name)}${hostMark}</span>`;
+    list.appendChild(div);
+  });
+  
+  const status = document.getElementById('lobby-status');
+  if (!room.songs || room.songs.length === 0) {
+    status.textContent = isHost ? '🎵 Хост загружает треки...' : '⏳ Ожидание хоста...';
+  }
+}
+
+async function loadMultiplayerSongs(roomId) {
+  const queries = shuffle(MUSIC_QUERIES).slice(0, 100);
+  const songs = [];
+  const usedArtists = new Set();
+  
+  for (let i = 0; i < queries.length && songs.length < 5; i++) {
+    const track = await tryLoadTrack(queries[i]);
+    if (track && !usedArtists.has(track.artist.toLowerCase())) {
+      songs.push({ artist: track.artist, url: track.url });
+      usedArtists.add(track.artist.toLowerCase());
+    }
+  }
+  
+  if (songs.length < 3) {
+    alert('Не удалось загрузить треки');
+    location.reload();
+    return;
+  }
+  
+  // Переходим в countdown
+  await db.ref(`rooms/${roomId}`).update({
+    songs: songs,
+    state: 'countdown',
+    countdownStart: firebase.database.ServerValue.TIMESTAMP
+  });
+}
+
+function enterCountdown(room) {
+  document.getElementById('lobby-screen').classList.remove('active');
+  document.getElementById('countdown-screen').classList.add('active');
+  
+  // Показываем игроков
+  const playersList = document.getElementById('countdown-players');
+  playersList.innerHTML = '';
+  Object.entries(room.players).forEach(([id, data]) => {
+    const div = document.createElement('div');
+    div.className = 'lb-item';
+    if (id === playerId) div.classList.add('me');
+    div.innerHTML = `<span class="lb-name">${escapeHtml(data.name)}</span>`;
+    playersList.appendChild(div);
+  });
+  
+  // Обратный отсчёт 3-2-1
+  let count = 3;
+  const countEl = document.getElementById('countdown-number');
+  countEl.textContent = count;
+  
+  const countInterval = setInterval(() => {
+    count--;
+    if (count > 0) {
+      countEl.textContent = count;
+    } else {
+      clearInterval(countInterval);
+      countEl.textContent = '🎵';
+      // Хост начинает игру
+      if (isHost) {
+        startMultiplayerGame();
+      }
+    }
+  }, 1000);
+}
+
+async function startMultiplayerGame() {
+  await db.ref(`rooms/${currentRoomId}`).update({
+    state: 'playing',
+    currentSongIndex: 0,
+    currentSongStartTime: Date.now() + 3000,
+    answered: {}
+  });
+}
+
+function enterMultiplayerGame(room) {
+  if (document.getElementById('countdown-screen').classList.contains('active')) {
+    document.getElementById('countdown-screen').classList.remove('active');
+  }
+  if (document.getElementById('lobby-screen').classList.contains('active')) {
+    document.getElementById('lobby-screen').classList.remove('active');
+  }
+  document.getElementById('mp-game-screen').classList.add('active');
+  
+  startMultiplayerRound(room);
+}
+
+function startMultiplayerRound(room) {
+  if (mpTimerInterval) clearInterval(mpTimerInterval);
+  
+  const song = room.songs[room.currentSongIndex];
+  currentArtist = song.artist;
+  currentMpSongIndex = room.currentSongIndex;
+  mpAnsweredThisRound = false;
+  mpStartTime = room.currentSongStartTime;
+  
+  document.getElementById('mp-song-num').textContent = room.currentSongIndex + 1;
+  document.getElementById('mp-answer').value = '';
+  document.getElementById('mp-answer').disabled = false;
+  document.getElementById('mp-submit-btn').disabled = false;
+  document.getElementById('mp-feedback').textContent = '';
+  document.getElementById('mp-feedback').className = 'feedback';
+  document.getElementById('mp-answered').innerHTML = '';
+  
+  // Создаём квадратики
+  const lettersDiv = document.getElementById('mp-letters');
+  lettersDiv.innerHTML = '';
+  const hiddenIndices = [];
+  for (let i = 0; i < currentArtist.length; i++) {
+    const ch = currentArtist[i];
+    const el = document.createElement('div');
+    el.className = 'letter hidden';
+    if (ch === ' ') {
+      el.classList.add('space');
+    } else {
+      el.textContent = ch.toUpperCase();
+      hiddenIndices.push(i);
+    }
+    lettersDiv.appendChild(el);
+  }
+  const shuffledIndices = shuffle(hiddenIndices);
+  let revealedCount = 0;
+  
+  // Обновляем игроков
+  updateMpPlayersUI(room);
+  
+  // Запускаем аудио
+  const audio = document.getElementById('audio');
+  audio.src = song.url;
+  
+  const waitTime = room.currentSongStartTime - Date.now();
+  const startPlay = () => {
+    audio.play().catch(e => console.log(e));
+    
+    let timeLeft = 20;
+    document.getElementById('mp-time').textContent = timeLeft;
+    
+    mpTimerInterval = setInterval(() => {
+      timeLeft--;
+      document.getElementById('mp-time').textContent = timeLeft;
+      
+      if (timeLeft > 0 && timeLeft % 5 === 0 && revealedCount < shuffledIndices.length) {
+        const idx = shuffledIndices[revealedCount];
+        const letters = document.querySelectorAll('#mp-letters .letter');
+        if (letters[idx]) {
+          letters[idx].classList.remove('hidden');
+          letters[idx].classList.add('revealed');
+        }
+        revealedCount++;
+      }
+      
+      if (timeLeft <= 0) {
+        clearInterval(mpTimerInterval);
+        document.querySelectorAll('#mp-letters .letter:not(.space)').forEach(el => el.classList.remove('hidden'));
+        if (isHost) {
+          setTimeout(() => nextMultiplayerSong(), 2000);
+        }
+      }
+    }, 1000);
+  };
+  
+  if (waitTime > 0) {
+    setTimeout(startPlay, waitTime);
+  } else {
+    startPlay();
+  }
+}
+
+function updateMpPlayersUI(room) {
+  const list = document.getElementById('mp-players');
+  list.innerHTML = '';
+  Object.entries(room.players).forEach(([id, data]) => {
+    const div = document.createElement('div');
+    div.className = 'lb-item';
+    if (id === playerId) div.classList.add('me');
+    div.innerHTML = `<span class="lb-name">${escapeHtml(data.name)}</span><span class="lb-score">${data.score || 0}</span>`;
+    list.appendChild(div);
+  });
+}
+
+function updateMpAnsweredUI(room) {
+  const answered = room.answered?.[currentMpSongIndex] || {};
+  const list = document.getElementById('mp-answered');
+  const entries = Object.entries(answered).sort((a, b) => a[1] - b[1]);
+  list.innerHTML = entries.map(([id, ts], i) => {
+    const name = room.players[id]?.name || 'Игрок';
+    const isFirst = i === 0;
+    return `<div style="color: ${isFirst ? '#ffd93d' : '#4ade80'}; margin: 2px 0;">${isFirst ? '🥇' : '✔'} ${escapeHtml(name)}</div>`;
+  }).join('');
+  
+  // Проверяем, все ли ответили
+  const playerCount = Object.keys(room.players).length;
+  if (entries.length >= playerCount && isHost) {
+    clearInterval(mpTimerInterval);
+    setTimeout(() => nextMultiplayerSong(), 2000);
+  }
+}
+
+async function submitMultiplayerAnswer() {
+  const answer = document.getElementById('mp-answer').value.trim();
+  if (!answer || mpAnsweredThisRound) return;
+  
+  const normalizedAnswer = normalizeText(answer).toLowerCase();
+  const normalizedArtist = currentArtist.toLowerCase();
+  const isCorrect = normalizedArtist.includes(normalizedAnswer) || normalizedAnswer.includes(normalizedArtist);
+  
+  if (isCorrect) {
+    mpAnsweredThisRound = true;
+    document.getElementById('mp-answer').disabled = true;
+    document.getElementById('mp-submit-btn').disabled = true;
+    
+    // Проверяем, первые ли мы
+    const answersRef = db.ref(`rooms/${currentRoomId}/answered/${currentMpSongIndex}`);
+    const snapshot = await answersRef.once('value');
+    const answers = snapshot.val() || {};
+    const isFirst = Object.keys(answers).length === 0;
+    
+    await answersRef.child(playerId).set(firebase.database.ServerValue.TIMESTAMP);
+    
+    if (isFirst) {
+      await db.ref(`rooms/${currentRoomId}/players/${playerId}/score`).transaction(s => (s || 0) + 1);
+      document.getElementById('mp-feedback').textContent = '🥇 Верно! +1 очко (первый!)';
+    } else {
+      document.getElementById('mp-feedback').textContent = '✔ Верно, но не первый';
+    }
+    document.getElementById('mp-feedback').className = 'feedback good';
+    document.getElementById('mp-answer').value = '';
+  } else {
+    document.getElementById('mp-feedback').textContent = '✖ Неверно, попробуйте ещё';
+    document.getElementById('mp-feedback').className = 'feedback bad';
+    document.getElementById('mp-answer').value = '';
+  }
+}
+
+async function nextMultiplayerSong() {
+  const room = (await db.ref(`rooms/${currentRoomId}`).once('value')).val();
+  if (!room) return;
+  
+  if (room.currentSongIndex >= room.songs.length - 1) {
+    await db.ref(`rooms/${currentRoomId}/state`).set('finished');
+  } else {
+    await db.ref(`rooms/${currentRoomId}`).update({
+      currentSongIndex: room.currentSongIndex + 1,
+      currentSongStartTime: Date.now() + 3000
+    });
+  }
+}
+
+function showMultiplayerResults(room) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('mp-result-screen').classList.add('active');
+  
+  const players = Object.entries(room.players)
+    .map(([id, data]) => ({ id, ...data }))
+    .sort((a, b) => (b.score || 0) - (a.score || 0));
+  
+  const list = document.getElementById('mp-results-list');
+  list.innerHTML = '';
+  players.forEach((p, i) => {
+    const div = document.createElement('div');
+    let rankClass = i === 0 ? 'top1' : i === 1 ? 'top2' : i === 2 ? 'top3' : '';
+    if (p.id === playerId) rankClass += ' me';
+    const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i+1}.`;
+    div.className = `lb-item ${rankClass}`;
+    div.innerHTML = `<span class="lb-rank">${medal}</span><span class="lb-name">${escapeHtml(p.name)}</span><span class="lb-score">${p.score || 0}</span>`;
+    list.appendChild(div);
+  });
+}
+
+function leaveMultiplayer() {
+  if (currentRoomId) {
+    if (roomListener) {
+      db.ref(`rooms/${currentRoomId}`).off('value', roomListener);
+    }
+    db.ref(`rooms/${currentRoomId}/players/${playerId}`).remove();
+  }
+  if (mpTimerInterval) clearInterval(mpTimerInterval);
+  audio.pause();
+  currentRoomId = null;
+  location.reload();
+}
+
+// === Слушатель изменений в комнате для мультиплеера ===
+// (перезапускаем startMultiplayerRound при смене индекса песни)
+function setupRoomListener() {
+  if (!currentRoomId) return;
+  db.ref(`rooms/${currentRoomId}`).on('value', snapshot => {
+    const room = snapshot.val();
+    if (!room) return;
+    
+    roomData = room;
+    
+    // Обновляем игроков всегда
+    if (document.getElementById('mp-game-screen').classList.contains('active')) {
+      updateMpPlayersUI(room);
+      updateMpAnsweredUI(room);
+    }
+    
+    // Если сменился индекс песни — начинаем новый раунд
+    if (room.state === 'playing' && room.currentSongIndex !== currentMpSongIndex && currentMpSongIndex !== -1) {
+      startMultiplayerRound(room);
+    }
+    
+    if (room.state === 'finished') {
+      showMultiplayerResults(room);
+    }
+  });
+}
+
+// Патчим enterMultiplayerGame чтобы добавить listener
+const originalEnterMultiplayerGame = enterMultiplayerGame;
+enterMultiplayerGame = function(room) {
+  originalEnterMultiplayerGame(room);
+  setupRoomListener();
+};
+
+document.getElementById('mp-answer').addEventListener('keypress', e => {
+  if (e.key === 'Enter') submitMultiplayerAnswer();
+});
 
 document.getElementById('answer').addEventListener('keypress', e => {
   if (e.key === 'Enter') submitAnswer();
