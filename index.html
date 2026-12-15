@@ -56,16 +56,15 @@
     display: flex;
     flex-wrap: nowrap;
     justify-content: center;
-    gap: 4px;
+    gap: 3px;
     margin: 25px 0;
     min-height: 60px;
     width: 100%;
-    overflow: hidden;
   }
   .letter {
     flex: 0 0 auto;
     background: #fff; color: #203a43;
-    border-radius: 8px;
+    border-radius: 6px;
     display: flex; align-items: center; justify-content: center;
     font-weight: 800;
     box-shadow: 0 3px 8px rgba(0,0,0,0.3);
@@ -154,7 +153,6 @@
     text-align: center;
     min-height: 24px;
     font-size: 14px;
-    color: #4ade80;
   }
   .countdown-big {
     font-size: 72px;
@@ -181,7 +179,6 @@
     font-size: 14px;
     width: 100%;
   }
-  /* Ползунок громкости */
   .volume-control {
     display: flex;
     align-items: center;
@@ -404,29 +401,14 @@ function updateVolume(value) {
   currentVolume = vol;
   localStorage.setItem('volume', vol.toString());
   
-  // Обновляем оба ползунка синхронно
-  const soloSlider = document.getElementById('volume-slider');
-  const mpSlider = document.getElementById('mp-volume-slider');
-  const soloValue = document.getElementById('volume-value');
-  const mpValue = document.getElementById('mp-volume-value');
-  
-  if (soloSlider) soloSlider.value = value;
-  if (mpSlider) mpSlider.value = value;
-  if (soloValue) soloValue.textContent = value + '%';
-  if (mpValue) mpValue.textContent = value + '%';
+  document.querySelectorAll('.volume-slider').forEach(s => s.value = value);
+  document.querySelectorAll('.volume-value').forEach(v => v.textContent = value + '%');
 }
 
-// Инициализация ползунков при загрузке
 setTimeout(() => {
   const volPercent = Math.round(currentVolume * 100);
-  const soloSlider = document.getElementById('volume-slider');
-  const mpSlider = document.getElementById('mp-volume-slider');
-  const soloValue = document.getElementById('volume-value');
-  const mpValue = document.getElementById('mp-volume-value');
-  if (soloSlider) soloSlider.value = volPercent;
-  if (mpSlider) mpSlider.value = volPercent;
-  if (soloValue) soloValue.textContent = volPercent + '%';
-  if (mpValue) mpValue.textContent = volPercent + '%';
+  document.querySelectorAll('.volume-slider').forEach(s => s.value = volPercent);
+  document.querySelectorAll('.volume-value').forEach(v => v.textContent = volPercent + '%');
 }, 100);
 
 // === УТИЛИТЫ ===
@@ -460,10 +442,9 @@ function showScreen(id) {
   document.getElementById(id).classList.add('active');
 }
 
-// === РАСЧЁТ РАЗМЕРА БУКВ (чтобы имя влезало в одну строку) ===
+// === АДАПТИВНЫЙ РАЗМЕР БУКВ ===
 function calculateLetterSize(name) {
   const len = name.length;
-  // maxWidth — доступная ширина для букв (с учётом gap)
   const maxWidth = Math.min(500, window.innerWidth - 40);
   
   let letterWidth, letterHeight, fontSize, spaceWidth;
@@ -482,10 +463,9 @@ function calculateLetterSize(name) {
     letterWidth = 13; letterHeight = 22; fontSize = 10; spaceWidth = 5;
   }
   
-  // Дополнительная проверка: если всё равно не влезает — уменьшаем
   const spaceCount = (name.match(/ /g) || []).length;
   const letterCount = len - spaceCount;
-  const totalWidth = letterCount * (letterWidth + 4) + spaceCount * (spaceWidth + 4);
+  const totalWidth = letterCount * (letterWidth + 3) + spaceCount * (spaceWidth + 3);
   
   if (totalWidth > maxWidth) {
     const scale = maxWidth / totalWidth * 0.95;
@@ -502,12 +482,14 @@ function calculateLetterSize(name) {
 const MUSIC_QUERIES = [
   "Кино Группа крови", "Кино Звезда по имени Солнце", "Кино Перемен", "Кино Пачка сигарет", "Кино Кукушка",
   "Кино Последний герой", "Кино Война", "Кино Спокойная ночь", "Кино Песня без слов", "Кино Мама анархия",
+  "Кино Закрой за мной дверь", "Кино Восьмиклассница", "Кино Следи за собой", "Кино Алюминиевые огурцы",
   "Сектор Газа Лирика", "Сектор Газа Колхозный панк", "Сектор Газа Туман", "Сектор Газа Бомж",
   "Сектор Газа Демобилизация", "Сектор Газа 30 лет", "Сектор Газа Ядрёна вошь", "Сектор Газа Пора домой",
   "Сектор Газа Гопник", "Сектор Газа Мент", "Сектор Газа Ночь перед Рождеством", "Сектор Газа Рок-н-ролл",
   "Сектор Газа Лесник", "Сектор Газа Малина", "Сектор Газа Милиционер", "Сектор Газа Частушки",
   "Сектор Газа Кишка", "Сектор Газа Гробовщик", "Сектор Газа Хулиган", "Сектор Газа Таня",
   "Сектор Газа Верблюд", "Сектор Газа Пора спать", "Сектор Газа Дурной", "Сектор Газа Родная",
+  "Сектор Газа Беспредельщик", "Сектор Газа Сказка", "Сектор Газа Девка", "Сектор Газа Газовая атака",
   "Моргенштерн Cristal", "Моргенштерн МОЁТ", "Моргенштерн Cadillac", "Моргенштерн Пошлёный Малина",
   "Моргенштерн Лёд", "Моргенштерн Новый кассетник", "Моргенштерн Девочка танцуй", "Моргенштерн Aristocrat",
   "Моргенштерн Сладко", "Моргенштерн Last Call", "Моргенштерн Малина",
@@ -570,7 +552,6 @@ const MUSIC_QUERIES = [
   "LOBODA Суперзвезда", "Ёлка Прованс", "Нюша Выше"
 ];
 
-// === ОДИНОЧНАЯ ИГРА ===
 let currentTracks = [];
 let currentSongIndex = 0;
 let score = 0;
@@ -660,7 +641,6 @@ function loadSong() {
   document.getElementById('feedback').textContent = '';
   document.getElementById('feedback').className = 'feedback';
   
-  // Расчёт размера букв
   const size = calculateLetterSize(currentArtist);
   
   const lettersDiv = document.getElementById('letters');
@@ -777,11 +757,18 @@ function showResults() {
   });
 }
 
+// === СОХРАНЕНИЕ ОЧКОВ ОДИНОЧНОЙ ИГРЫ ===
 async function saveAndShowLeaderboard() {
   if (db) {
     try {
-      await db.ref('scores').push().set({ name: playerName, score: score, date: Date.now() });
-    } catch (e) { console.log("Ошибка сохранения:", e); }
+      await db.ref('scores').push().set({ 
+        name: playerName, 
+        score: score, 
+        date: Date.now() 
+      });
+    } catch (e) { 
+      console.log("Ошибка сохранения:", e); 
+    }
   }
   showLeaderboard();
 }
@@ -878,7 +865,7 @@ let assignmentListener = null;
 let mpTimerInterval = null;
 let currentMpSongIndex = -1;
 let mpAnsweredThisRound = false;
-let mpPassedThisRound = false; // Флаг, что игрок нажал пас в этом раунде
+let mpPassedThisRound = false;
 let notificationCallback = null;
 let enteredCountdown = false;
 let enteredGame = false;
@@ -888,7 +875,7 @@ let cachedQueueData = null;
 let soloTriggered = false;
 let roomCreationTriggered = false;
 let roundEnded = false;
-let winnerSaved = false; // Флаг, что победитель уже сохранён (ИСПРАВЛЕНИЕ 1)
+let winnerSaved = false; // Защита от двойного начисления
 
 function enterMatchmaking() {
   playerName = document.getElementById('player-name').value.trim() || 'Игрок';
@@ -1076,7 +1063,7 @@ function enterLobby(roomId) {
   enteredGame = false;
   currentMpSongIndex = -1;
   roundEnded = false;
-  winnerSaved = false; // СБРОС ФЛАГА (ИСПРАВЛЕНИЕ 1)
+  winnerSaved = false;
   
   showScreen('lobby-screen');
   
@@ -1157,7 +1144,9 @@ function enterLobby(roomId) {
       updateMpPlayersUI(room);
     }
     
-    if (room.state === 'finished') {
+    // ИСПРАВЛЕНИЕ 1: защита от двойного начисления победы
+    if (room.state === 'finished' && !winnerSaved) {
+      winnerSaved = true;
       if (countdownInterval) {
         clearInterval(countdownInterval);
         countdownInterval = null;
@@ -1166,13 +1155,9 @@ function enterLobby(roomId) {
         clearInterval(mpTimerInterval);
         mpTimerInterval = null;
       }
-      // ИСПРАВЛЕНИЕ 1: сохраняем победителя только один раз
-      if (!winnerSaved) {
-        winnerSaved = true;
-        saveWinnerAndShowResults(room);
-      } else {
-        showMultiplayerResults(room);
-      }
+      saveWinnerAndShowResults(room);
+    } else if (room.state === 'finished' && winnerSaved) {
+      showMultiplayerResults(room);
     }
   });
   
@@ -1296,7 +1281,6 @@ function startMultiplayerRound(room) {
   document.getElementById('mp-feedback').className = 'feedback';
   document.getElementById('mp-answered').innerHTML = '';
   
-  // Расчёт размера букв
   const size = calculateLetterSize(currentArtist);
   
   const lettersDiv = document.getElementById('mp-letters');
@@ -1385,20 +1369,16 @@ function handleAnsweredUpdate(room) {
   const answeredEntries = Object.entries(answered).sort((a, b) => a[1] - b[1]);
   const passedEntries = Object.entries(passed);
   
-  // Формируем общий список с разными значками
   const list = document.getElementById('mp-answered');
   let html = '';
   
-  // Сначала те, кто угадал
   answeredEntries.forEach(([id, ts], i) => {
     const name = room.players[id]?.name || 'Игрок';
     const isFirst = i === 0;
     html += `<div style="color: ${isFirst ? '#ffd93d' : '#4ade80'}; margin: 2px 0;">${isFirst ? '🥇' : '✔'} ${escapeHtml(name)}</div>`;
   });
   
-  // Потом те, кто нажал пас
   passedEntries.forEach(([id]) => {
-    // Не показываем дважды, если игрок уже в answered
     if (!answered[id]) {
       const name = room.players[id]?.name || 'Игрок';
       const isMe = id === playerId;
@@ -1408,7 +1388,6 @@ function handleAnsweredUpdate(room) {
   
   list.innerHTML = html;
   
-  // Если кто-то угадал первым и раунд ещё не завершён
   if (answeredEntries.length > 0 && !roundEnded) {
     roundEnded = true;
     
@@ -1439,7 +1418,6 @@ function handleAnsweredUpdate(room) {
     }
   }
   
-  // Проверка: если все игроки либо угадали, либо нажали пас — завершаем раунд
   const playerCount = Object.keys(room.players).length;
   const totalDecided = answeredEntries.length + passedEntries.length;
   
@@ -1528,12 +1506,10 @@ async function submitPass() {
   
   mpPassedThisRound = true;
   
-  // Блокируем ввод
   document.getElementById('mp-answer').disabled = true;
   document.getElementById('mp-submit-btn').disabled = true;
   document.getElementById('mp-pass-btn').disabled = true;
   
-  // Записываем пас в Firebase
   try {
     await db.ref(`rooms/${currentRoomId}/passed/${currentMpSongIndex}/${playerId}`).set(Date.now());
   } catch (e) {
@@ -1562,6 +1538,18 @@ async function nextMultiplayerSong() {
 
 // === ИСПРАВЛЕНИЕ 1: победитель сохраняется строго один раз ===
 async function saveWinnerAndShowResults(room) {
+  // Дополнительная защита: проверяем, не обработана ли уже эта комната
+  const processedRef = db.ref(`processedRooms/${currentRoomId}`);
+  try {
+    const alreadyProcessed = (await processedRef.once('value')).val();
+    if (alreadyProcessed) {
+      showMultiplayerResults(room);
+      return;
+    }
+  } catch (e) {
+    console.log("Ошибка проверки processedRooms:", e);
+  }
+  
   const players = Object.entries(room.players)
     .map(([id, data]) => ({ id, ...data }));
   
@@ -1579,13 +1567,18 @@ async function saveWinnerAndShowResults(room) {
   
   const topPlayers = players.filter(p => (p.score || 0) === maxScore);
   
-  // Победа начисляется ТОЛЬКО если есть единственный победитель
   if (topPlayers.length === 1) {
     const winner = topPlayers[0];
     
+    // Помечаем комнату как обработанную (до начисления победы!)
+    try {
+      await processedRef.set(true);
+    } catch (e) {
+      console.log("Ошибка пометки processedRooms:", e);
+    }
+    
     if (db) {
       try {
-        // Используем transaction для атомарного инкремента — ровно +1
         await db.ref(`multiplayerWins/${winner.id}`).transaction(data => {
           if (data === null) {
             return { name: winner.name, wins: 1 };
