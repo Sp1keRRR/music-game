@@ -169,6 +169,16 @@
     text-align: center;
     width: 100%;
   }
+  .draw-notice {
+    background: rgba(255, 217, 61, 0.2);
+    border: 1px solid #ffd93d;
+    padding: 12px;
+    border-radius: 10px;
+    margin-bottom: 15px;
+    text-align: center;
+    font-size: 14px;
+    width: 100%;
+  }
 </style>
 </head>
 <body>
@@ -1557,24 +1567,40 @@ async function nextMultiplayerSong() {
 }
 
 async function saveWinnerAndShowResults(room) {
-  // Находим победителя (игрока с максимальным счётом)
+  // Находим всех игроков и их счета
   const players = Object.entries(room.players)
-    .map(([id, data]) => ({ id, ...data }))
-    .sort((a, b) => (b.score || 0) - (a.score || 0));
+    .map(([id, data]) => ({ id, ...data }));
   
-  if (players.length > 0 && players[0].score > 0) {
-    const winnerId = players[0].id;
-    const winnerName = players[0].name;
+  if (players.length === 0) {
+    showMultiplayerResults(room);
+    return;
+  }
+  
+  // Находим максимальный счёт
+  const maxScore = Math.max(...players.map(p => p.score || 0));
+  
+  // Если максимальный счёт 0 — никто не угадал, победителя нет
+  if (maxScore === 0) {
+    showMultiplayerResults(room);
+    return;
+  }
+  
+  // Находим всех игроков с максимальным счётом
+  const topPlayers = players.filter(p => (p.score || 0) === maxScore);
+  
+  // Победа начисляется ТОЛЬКО если есть единственный победитель
+  if (topPlayers.length === 1) {
+    const winner = topPlayers[0];
     
-    // Сохраняем победу в Firebase
     if (db) {
       try {
-        await db.ref(`multiplayerWins/${winnerId}`).transaction(data => {
+        // Начисляем РОВНО 1 победу
+        await db.ref(`multiplayerWins/${winner.id}`).transaction(data => {
           if (data === null) {
-            return { name: winnerName, wins: 1 };
+            return { name: winner.name, wins: 1 };
           } else {
             data.wins = (data.wins || 0) + 1;
-            data.name = winnerName; // Обновляем имя на случай, если изменилось
+            data.name = winner.name;
             return data;
           }
         });
@@ -1583,6 +1609,7 @@ async function saveWinnerAndShowResults(room) {
       }
     }
   }
+  // Если topPlayers.length > 1 — ничья, никому не начисляем
   
   showMultiplayerResults(room);
 }
@@ -1594,13 +1621,46 @@ function showMultiplayerResults(room) {
     .map(([id, data]) => ({ id, ...data }))
     .sort((a, b) => (b.score || 0) - (a.score || 0));
   
+  // Определяем, есть ли ничья за первое место
+  const maxScore = players.length > 0 ? (players[0].score || 0) : 0;
+  const topPlayersCount = players.filter(p => (p.score || 0) === maxScore).length;
+  const isDraw = topPlayersCount > 1 && maxScore > 0;
+  
   const list = document.getElementById('mp-results-list');
   list.innerHTML = '';
+  
+  if (isDraw) {
+    // Показываем уведомление о ничьей сверху
+    const drawNotice = document.createElement('div');
+    drawNotice.className = 'draw-notice';
+    drawNotice.innerHTML = `🤝 <b>Ничья!</b> ${topPlayersCount} игрока делят первое место. Победа в рейтинге не начислена.`;
+    list.appendChild(drawNotice);
+  }
+  
   players.forEach((p, i) => {
     const div = document.createElement('div');
-    let rankClass = i === 0 ? 'top1' : i === 1 ? 'top2' : i === 2 ? 'top3' : '';
+    
+    let rankClass = '';
+    let medal = '';
+    
+    if (isDraw && (p.score || 0) === maxScore) {
+      rankClass = 'top1';
+      medal = '🤝';
+    } else if (i === 0) {
+      rankClass = 'top1';
+      medal = '🥇';
+    } else if (i === 1) {
+      rankClass = 'top2';
+      medal = '🥈';
+    } else if (i === 2) {
+      rankClass = 'top3';
+      medal = '🥉';
+    } else {
+      medal = `${i + 1}.`;
+    }
+    
     if (p.id === playerId) rankClass += ' me';
-    const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i+1}.`;
+    
     div.className = `lb-item ${rankClass}`;
     div.innerHTML = `<span class="lb-rank">${medal}</span><span class="lb-name">${escapeHtml(p.name)}</span><span class="lb-score">${p.score || 0}</span>`;
     list.appendChild(div);
