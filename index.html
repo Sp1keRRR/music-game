@@ -280,7 +280,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 
 <script>
-// === FIREBASE ===
 const firebaseConfig = {
   apiKey: "AIzaSyAazc-JywfejvwbXm72n1oNcGv4RuTYfzg",
   authDomain: "music-game-24193.firebaseapp.com",
@@ -299,7 +298,6 @@ try {
   console.log("Firebase ошибка:", e);
 }
 
-// === УТИЛИТЫ ===
 let playerId = localStorage.getItem('playerId') || 'p_' + Math.random().toString(36).substr(2, 9);
 localStorage.setItem('playerId', playerId);
 
@@ -333,52 +331,48 @@ function showScreen(id) {
   document.getElementById(id).classList.add('active');
 }
 
-// === БАЗА ПЕСЕН ===
 const MUSIC_QUERIES = [
-  "Кино Группа крови", "Кино Звезда по имени Солнце", "Кино Перемен", "Кино Пачка сигарет", "Кино Кукушка",
-  "Наутилус Помпилиус Скованные одной цепью", "Наутилус Помпилиус Крылья",
-  "Сплин Мое сердце", "Сплин Романс", "Сплин Выхода нет",
-  "Би-2 Полковнику никто не пишет", "Би-2 Серебро", "Би-2 Мой рок-н-ролл",
-  "Земфира Искала", "Земфира Прогулка", "Земфира Ариведерчи",
-  "Мумий Тролль Владивосток 2000", "Мумий Тролль Невеста",
-  "ДДТ Что такое осень", "ДДТ Это всё",
-  "Алиса Мы вместе", "Алиса Трасса Е-95",
-  "Сектор Газа Лирика", "Сектор Газа Колхозный панк",
-  "Король и Шут Лесник", "Король и Шут Кукла колдуна",
-  "Ленинград Экспонат", "Ленинград ВПЗД",
-  "Агата Кристи Как на войне", "Браво Этот город", "Звери Районы кварталы",
-  "Иванушки International Тополиный пух", "Руки Вверх Крошка моя", "Дискотека Авария Небо",
-  "Григорий Лепс Рюмка водки", "Любэ Конь", "Ночные Снайперы Катастрофически",
-  "Ария Штиль", "Пикник Шаман", "Чайф Оранжевое настроение",
-  "Машина Времени Поворот", "Аквариум Город золотой", "Земляне Трава у дома",
-  "Miyagi Minor", "JONY Комета", "ANNA ASTI Царица", "MACAN Асфальт",
-  "Zivert Life", "Artik Asti Грустный дэнс", "Тима Белорусских Мокрые кроссы",
+  "Кино Группа крови", "Кино Звезда по имени Солнце", "Кино Перемен",
+  "Наутилус Помпилиус Скованные одной цепью", "Сплин Мое сердце",
+  "Би-2 Полковнику никто не пишет", "Земфира Искала",
+  "Мумий Тролль Владивосток 2000", "ДДТ Что такое осень",
+  "Алиса Мы вместе", "Сектор Газа Лирика", "Король и Шут Лесник",
+  "Ленинград Экспонат", "Агата Кристи Как на войне", "Браво Этот город",
+  "Звери Районы кварталы", "Иванушки International Тополиный пух",
+  "Руки Вверх Крошка моя", "Дискотека Авария Небо", "Григорий Лепс Рюмка водки",
+  "Любэ Конь", "Ночные Снайперы Катастрофически", "Ария Штиль",
+  "Пикник Шаман", "Чайф Оранжевое настроение", "Машина Времени Поворот",
+  "Аквариум Город золотой", "Земляне Трава у дома", "Miyagi Minor",
+  "JONY Комета", "ANNA ASTI Царица", "MACAN Асфальт", "Zivert Life",
+  "Artik Asti Грустный дэнс", "Тима Белорусских Мокрые кроссы",
   "Скриптонит Это любовь", "Oxxxymiron Город под подошвой", "Баста Сансара",
   "Егор Крид Сердцеедка", "Клава Кока Краш", "Монатик Кружит",
-  "Queen Bohemian Rhapsody", "Queen We Will Rock You", "Queen Dont Stop Me Now",
+  "Queen Bohemian Rhapsody", "Queen We Will Rock You",
   "Michael Jackson Billie Jean", "Michael Jackson Thriller",
-  "ABBA Dancing Queen", "ABBA Mamma Mia",
-  "The Beatles Hey Jude", "The Beatles Let It Be",
-  "Led Zeppelin Stairway to Heaven", "Pink Floyd Another Brick in the Wall",
-  "David Bowie Heroes", "Elton John Your Song", "Bob Marley No Woman No Cry",
-  "Eagles Hotel California", "ACDC Back In Black", "Guns N Roses Sweet Child O Mine",
-  "Metallica Enter Sandman", "Bon Jovi Its My Life", "U2 One",
-  "Red Hot Chili Peppers Californication", "Scorpions Wind of Change",
-  "Europe The Final Countdown", "A-ha Take On Me", "Roxette Listen To Your Heart",
-  "Modern Talking Youre My Heart", "Wham Last Christmas", "Rick Astley Never Gonna Give You Up",
+  "ABBA Dancing Queen", "ABBA Mamma Mia", "The Beatles Hey Jude",
+  "The Beatles Let It Be", "Led Zeppelin Stairway to Heaven",
+  "Pink Floyd Another Brick in the Wall", "David Bowie Heroes",
+  "Elton John Your Song", "Bob Marley No Woman No Cry",
+  "Eagles Hotel California", "ACDC Back In Black",
+  "Guns N Roses Sweet Child O Mine", "Metallica Enter Sandman",
+  "Bon Jovi Its My Life", "U2 One", "Red Hot Chili Peppers Californication",
+  "Scorpions Wind of Change", "Europe The Final Countdown", "A-ha Take On Me",
+  "Roxette Listen To Your Heart", "Modern Talking Youre My Heart",
+  "Wham Last Christmas", "Rick Astley Never Gonna Give You Up",
   "Toto Africa", "Phil Collins In The Air Tonight", "Sting Shape Of My Heart",
   "Nirvana Smells Like Teen Spirit", "Radiohead Creep", "Oasis Wonderwall",
   "Green Day Basket Case", "Linkin Park Numb", "Rammstein Du Hast",
   "Coldplay Viva La Vida", "Coldplay Yellow", "Adele Rolling in the Deep",
-  "Ed Sheeran Shape of You", "Imagine Dragons Believer", "Bruno Mars Uptown Funk",
-  "Maroon 5 Sugar", "Twenty One Pilots Stressed Out", "Dua Lipa Levitating",
+  "Ed Sheeran Shape of You", "Imagine Dragons Believer",
+  "Bruno Mars Uptown Funk", "Maroon 5 Sugar",
+  "Twenty One Pilots Stressed Out", "Dua Lipa Levitating",
   "Billie Eilish Bad Guy", "Post Malone Circles", "The Weeknd Blinding Lights",
   "Eminem Lose Yourself", "Daft Punk Get Lucky", "Madonna Like a Prayer",
   "Britney Spears Baby One More Time", "Backstreet Boys I Want It That Way",
   "Shakira Hips Dont Lie", "Rihanna Umbrella", "Beyonce Crazy In Love",
   "Lady Gaga Poker Face", "Katy Perry Firework", "Taylor Swift Shake It Off",
-  "Justin Bieber Baby", "One Direction What Makes You Beautiful", "Drake Gods Plan",
-  "BTS Dynamite", "BTS Butter", "BLACKPINK Ddu-Du Ddu-Du",
+  "Justin Bieber Baby", "One Direction What Makes You Beautiful",
+  "Drake Gods Plan", "BTS Dynamite", "BTS Butter", "BLACKPINK Ddu-Du Ddu-Du",
   "Luis Fonsi Despacito", "Bad Bunny Dakiti", "J Balvin Mi Gente",
   "Arctic Monkeys Do I Wanna Know", "The Killers Mr Brightside",
   "The White Stripes Seven Nation Army", "Gotye Somebody That I Used To Know",
@@ -387,7 +381,6 @@ const MUSIC_QUERIES = [
   "Stromae Papaoutai", "Indila Dernière Danse", "Edith Piaf La Vie en Rose"
 ];
 
-// === ОДИНОЧНАЯ ИГРА ===
 let currentTracks = [];
 let currentSongIndex = 0;
 let score = 0;
@@ -585,7 +578,6 @@ function showResults() {
   });
 }
 
-// === ЛИДЕРБОРД ===
 async function saveAndShowLeaderboard() {
   if (db) {
     try {
@@ -638,9 +630,6 @@ async function showLeaderboard() {
   }
 }
 
-// ============================================================
-// === МУЛЬТИПЛЕЕР (ИСПРАВЛЕННАЯ ЛОГИКА ТАЙМЕРА) ===
-// ============================================================
 let currentRoomId = null;
 let isHost = false;
 let roomData = null;
@@ -651,16 +640,13 @@ let mpTimerInterval = null;
 let currentMpSongIndex = -1;
 let mpAnsweredThisRound = false;
 let notificationCallback = null;
-
 let enteredCountdown = false;
 let enteredGame = false;
 let countdownInterval = null;
-
-// КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: отдельный интервал для проверки matchmaking
 let matchmakingCheckInterval = null;
-let cachedQueueData = null; // Кэшированные данные очереди
-let soloTriggered = false; // Флаг, чтобы не запускать одиночную игру повторно
-let roomCreationTriggered = false; // Флаг для создания комнаты
+let cachedQueueData = null;
+let soloTriggered = false;
+let roomCreationTriggered = false;
 
 function enterMatchmaking() {
   playerName = document.getElementById('player-name').value.trim() || 'Игрок';
@@ -672,8 +658,6 @@ function enterMatchmaking() {
   }
   
   showScreen('matchmaking-screen');
-  
-  // Сбрасываем флаги
   soloTriggered = false;
   roomCreationTriggered = false;
   
@@ -684,7 +668,7 @@ function enterMatchmaking() {
     db.ref(`matchmaking/queue/${playerId}`).onDisconnect().remove();
     startQueueListener();
     startAssignmentListener();
-    startMatchmakingCheckInterval(); // Запускаем периодическую проверку
+    startMatchmakingCheckInterval();
   }).catch(err => {
     console.error("Ошибка входа в очередь:", err);
     alert('Ошибка подключения. Попробуйте ещё раз.');
@@ -692,11 +676,8 @@ function enterMatchmaking() {
   });
 }
 
-// КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: периодическая проверка каждую секунду
 function startMatchmakingCheckInterval() {
-  if (matchmakingCheckInterval) {
-    clearInterval(matchmakingCheckInterval);
-  }
+  if (matchmakingCheckInterval) clearInterval(matchmakingCheckInterval);
   
   matchmakingCheckInterval = setInterval(() => {
     if (!cachedQueueData) return;
@@ -704,22 +685,17 @@ function startMatchmakingCheckInterval() {
     const players = cachedQueueData;
     const myIndex = players.findIndex(p => p.id === playerId);
     
-    if (myIndex === -1) {
-      // Нас удалили из очереди (в комнате или отменили)
-      return;
-    }
+    if (myIndex === -1) return;
     
     const isLeader = myIndex === 0;
     const now = Date.now();
     
-    // Обновляем UI
     updateMatchmakingUI(players.length, players, now);
     
-    // Логика только для лидера
     if (isLeader) {
       handleLeaderLogic(players, now);
     }
-  }, 1000); // Каждую секунду
+  }, 1000);
 }
 
 function startQueueListener() {
@@ -740,19 +716,11 @@ function updateMatchmakingUI(count, players, now) {
   if (count === 1) {
     const waitTime = 15000 - (now - players[0].timestamp);
     const secondsLeft = Math.max(0, Math.ceil(waitTime / 1000));
-    if (secondsLeft > 0) {
-      timerEl.textContent = `Одиночная игра через ${secondsLeft}с...`;
-    } else {
-      timerEl.textContent = 'Запуск одиночной игры...';
-    }
+    timerEl.textContent = secondsLeft > 0 ? `Одиночная игра через ${secondsLeft}с...` : 'Запуск одиночной игры...';
   } else if (count === 2) {
     const waitTime = 15000 - (now - players[1].timestamp);
     const secondsLeft = Math.max(0, Math.ceil(waitTime / 1000));
-    if (secondsLeft > 0) {
-      timerEl.textContent = `Игра вдвоём через ${secondsLeft}с...`;
-    } else {
-      timerEl.textContent = 'Создание комнаты...';
-    }
+    timerEl.textContent = secondsLeft > 0 ? `Игра вдвоём через ${secondsLeft}с...` : 'Создание комнаты...';
   } else {
     timerEl.textContent = 'Создание комнаты...';
   }
@@ -789,7 +757,6 @@ function startAssignmentListener() {
 }
 
 async function createRoom(players) {
-  // Останавливаем проверку matchmaking
   if (matchmakingCheckInterval) {
     clearInterval(matchmakingCheckInterval);
     matchmakingCheckInterval = null;
@@ -839,7 +806,6 @@ async function createRoom(players) {
 }
 
 async function enterRoom(roomId) {
-  // Останавливаем проверку matchmaking
   if (matchmakingCheckInterval) {
     clearInterval(matchmakingCheckInterval);
     matchmakingCheckInterval = null;
@@ -908,9 +874,7 @@ function enterLobby(roomId) {
       showNotification(
         'Игроки покинули комнату',
         'Другие игроки вышли из игры. Возвращаемся в главное меню.',
-        () => {
-          leaveMultiplayer();
-        }
+        () => { leaveMultiplayer(); }
       );
       return;
     }
@@ -976,11 +940,7 @@ function updateLobbyUI(room) {
   });
   
   const status = document.getElementById('lobby-status');
-  if (!room.songs || room.songs.length === 0) {
-    status.textContent = isHost ? '🎵 Хост загружает треки...' : '⏳ Ожидание хоста...';
-  } else {
-    status.textContent = 'Ожидание начала...';
-  }
+  status.textContent = (!room.songs || room.songs.length === 0) ? (isHost ? '🎵 Хост загружает треки...' : '⏳ Ожидание хоста...') : 'Ожидание начала...';
 }
 
 async function loadMultiplayerSongs(roomId) {
@@ -1226,4 +1186,127 @@ function showMultiplayerResults(room) {
   showScreen('mp-result-screen');
   
   const players = Object.entries(room.players)
-    .map
+    .map(([id, data]) => ({ id, ...data }))
+    .sort((a, b) => (b.score || 0) - (a.score || 0));
+  
+  const list = document.getElementById('mp-results-list');
+  list.innerHTML = '';
+  players.forEach((p, i) => {
+    const div = document.createElement('div');
+    let rankClass = i === 0 ? 'top1' : i === 1 ? 'top2' : i === 2 ? 'top3' : '';
+    if (p.id === playerId) rankClass += ' me';
+    const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i+1}.`;
+    div.className = `lb-item ${rankClass}`;
+    div.innerHTML = `<span class="lb-rank">${medal}</span><span class="lb-name">${escapeHtml(p.name)}</span><span class="lb-score">${p.score || 0}</span>`;
+    list.appendChild(div);
+  });
+}
+
+async function leaveMatchmaking() {
+  if (matchmakingCheckInterval) {
+    clearInterval(matchmakingCheckInterval);
+    matchmakingCheckInterval = null;
+  }
+  if (queueListener) {
+    db.ref('matchmaking/queue').off('value', queueListener);
+    queueListener = null;
+  }
+  if (assignmentListener) {
+    db.ref(`matchmaking/assignments/${playerId}`).off('value', assignmentListener);
+    assignmentListener = null;
+  }
+  
+  try { await db.ref(`matchmaking/queue/${playerId}`).remove(); } catch (e) {}
+  try { await db.ref(`matchmaking/assignments/${playerId}`).remove(); } catch (e) {}
+  try { await db.ref(`matchmaking/queue/${playerId}`).onDisconnect().cancel(); } catch (e) {}
+  
+  showScreen('start-screen');
+}
+
+async function leaveMultiplayer() {
+  if (roomListener) {
+    db.ref(`rooms/${currentRoomId}`).off('value', roomListener);
+    roomListener = null;
+  }
+  if (countdownInterval) {
+    clearInterval(countdownInterval);
+    countdownInterval = null;
+  }
+  if (mpTimerInterval) {
+    clearInterval(mpTimerInterval);
+    mpTimerInterval = null;
+  }
+  
+  if (currentRoomId) {
+    try {
+      await db.ref(`rooms/${currentRoomId}/players/${playerId}`).remove();
+      await db.ref(`rooms/${currentRoomId}/players/${playerId}`).onDisconnect().cancel();
+    } catch (e) {}
+  }
+  
+  audio.pause();
+  currentRoomId = null;
+  enteredCountdown = false;
+  enteredGame = false;
+  currentMpSongIndex = -1;
+  
+  showScreen('start-screen');
+}
+
+function startSoloFromMatchmaking() {
+  if (matchmakingCheckInterval) {
+    clearInterval(matchmakingCheckInterval);
+    matchmakingCheckInterval = null;
+  }
+  if (queueListener) {
+    db.ref('matchmaking/queue').off('value', queueListener);
+    queueListener = null;
+  }
+  if (assignmentListener) {
+    db.ref(`matchmaking/assignments/${playerId}`).off('value', assignmentListener);
+    assignmentListener = null;
+  }
+  
+  db.ref(`matchmaking/queue/${playerId}`).remove().catch(() => {});
+  db.ref(`matchmaking/queue/${playerId}`).onDisconnect().cancel().catch(() => {});
+  
+  showNotification(
+    'Одиночная игра',
+    'Другие игроки не найдены. Запускаем одиночную игру.',
+    () => { initGame(); }
+  );
+}
+
+function showNotification(title, text, callback) {
+  document.getElementById('notification-title').textContent = title;
+  document.getElementById('notification-text').textContent = text;
+  notificationCallback = callback;
+  showScreen('notification-screen');
+}
+
+function handleNotificationOk() {
+  if (notificationCallback) {
+    const cb = notificationCallback;
+    notificationCallback = null;
+    cb();
+  }
+}
+
+document.getElementById('mp-answer').addEventListener('keypress', e => {
+  if (e.key === 'Enter') submitMultiplayerAnswer();
+});
+
+document.getElementById('answer').addEventListener('keypress', e => {
+  if (e.key === 'Enter') submitAnswer();
+});
+
+window.addEventListener('beforeunload', () => {
+  if (currentRoomId) {
+    db.ref(`rooms/${currentRoomId}/players/${playerId}`).remove();
+  }
+  db.ref(`matchmaking/queue/${playerId}`).remove();
+  db.ref(`matchmaking/assignments/${playerId}`).remove();
+});
+</script>
+</body>
+</html>
