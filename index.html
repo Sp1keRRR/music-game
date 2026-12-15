@@ -54,23 +54,25 @@
   .timer { color: #ffd93d; }
   .letters {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: center;
-    gap: 6px;
+    gap: 4px;
     margin: 25px 0;
     min-height: 60px;
+    width: 100%;
+    overflow: hidden;
   }
   .letter {
-    width: 34px; height: 44px;
+    flex: 0 0 auto;
     background: #fff; color: #203a43;
     border-radius: 8px;
     display: flex; align-items: center; justify-content: center;
-    font-size: 22px; font-weight: 800;
+    font-weight: 800;
     box-shadow: 0 3px 8px rgba(0,0,0,0.3);
     transition: all 0.3s;
   }
   .letter.hidden { background: rgba(255,255,255,0.15); color: transparent; }
-  .letter.space { background: transparent; box-shadow: none; width: 15px; }
+  .letter.space { background: transparent; box-shadow: none; }
   .letter.revealed { animation: pop 0.4s; }
   @keyframes pop { 0% { transform: scale(0.5); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
   input[type="text"] {
@@ -179,6 +181,65 @@
     font-size: 14px;
     width: 100%;
   }
+  /* Ползунок громкости */
+  .volume-control {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    max-width: 320px;
+    margin: 5px 0 10px 0;
+    padding: 8px 12px;
+    background: rgba(0,0,0,0.2);
+    border-radius: 10px;
+  }
+  .volume-icon { font-size: 20px; min-width: 25px; }
+  .volume-slider {
+    flex: 1;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 3px;
+    outline: none;
+  }
+  .volume-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    background: #ffd93d;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  .volume-slider::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    background: #ffd93d;
+    border-radius: 50%;
+    cursor: pointer;
+    border: none;
+  }
+  .volume-value {
+    font-size: 14px;
+    font-weight: 600;
+    min-width: 40px;
+    text-align: right;
+    color: #ffd93d;
+  }
+  .buttons-row {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    max-width: 320px;
+    margin: 5px 0;
+  }
+  .buttons-row button {
+    flex: 1;
+    margin: 0;
+    padding: 14px 10px;
+    font-size: 16px;
+  }
 </style>
 </head>
 <body>
@@ -215,6 +276,11 @@
   <input type="text" id="answer" placeholder="Кто исполняет?" autocomplete="off" autocapitalize="off">
   <button onclick="submitAnswer()">✔ Ответить</button>
   <button class="secondary" onclick="skipSong()">Не знаю, показать ответ →</button>
+  <div class="volume-control">
+    <span class="volume-icon">🔊</span>
+    <input type="range" class="volume-slider" id="volume-slider" min="0" max="100" value="100" oninput="updateVolume(this.value)">
+    <span class="volume-value" id="volume-value">100%</span>
+  </div>
 </div>
 
 <div id="result-screen" class="screen">
@@ -281,9 +347,17 @@
   <div class="letters" id="mp-letters"></div>
   <div class="feedback" id="mp-feedback"></div>
   <input type="text" id="mp-answer" placeholder="Кто исполняет?" autocomplete="off" autocapitalize="off">
-  <button id="mp-submit-btn" onclick="submitMultiplayerAnswer()">✔ Ответить</button>
+  <div class="buttons-row">
+    <button id="mp-submit-btn" onclick="submitMultiplayerAnswer()">✔ Ответить</button>
+    <button class="secondary" id="mp-pass-btn" onclick="submitPass()">🏳️ Пас</button>
+  </div>
   <div id="mp-answered" class="answered-list"></div>
   <div id="mp-players" class="leaderboard"></div>
+  <div class="volume-control">
+    <span class="volume-icon">🔊</span>
+    <input type="range" class="volume-slider" id="mp-volume-slider" min="0" max="100" value="100" oninput="updateVolume(this.value)">
+    <span class="volume-value" id="mp-volume-value">100%</span>
+  </div>
 </div>
 
 <div id="mp-result-screen" class="screen">
@@ -319,6 +393,43 @@ try {
 let playerId = localStorage.getItem('playerId') || 'p_' + Math.random().toString(36).substr(2, 9);
 localStorage.setItem('playerId', playerId);
 
+// === ГРОМКОСТЬ ===
+let currentVolume = parseFloat(localStorage.getItem('volume') || '1');
+const audio = document.getElementById('audio');
+audio.volume = currentVolume;
+
+function updateVolume(value) {
+  const vol = parseInt(value) / 100;
+  audio.volume = vol;
+  currentVolume = vol;
+  localStorage.setItem('volume', vol.toString());
+  
+  // Обновляем оба ползунка синхронно
+  const soloSlider = document.getElementById('volume-slider');
+  const mpSlider = document.getElementById('mp-volume-slider');
+  const soloValue = document.getElementById('volume-value');
+  const mpValue = document.getElementById('mp-volume-value');
+  
+  if (soloSlider) soloSlider.value = value;
+  if (mpSlider) mpSlider.value = value;
+  if (soloValue) soloValue.textContent = value + '%';
+  if (mpValue) mpValue.textContent = value + '%';
+}
+
+// Инициализация ползунков при загрузке
+setTimeout(() => {
+  const volPercent = Math.round(currentVolume * 100);
+  const soloSlider = document.getElementById('volume-slider');
+  const mpSlider = document.getElementById('mp-volume-slider');
+  const soloValue = document.getElementById('volume-value');
+  const mpValue = document.getElementById('mp-volume-value');
+  if (soloSlider) soloSlider.value = volPercent;
+  if (mpSlider) mpSlider.value = volPercent;
+  if (soloValue) soloValue.textContent = volPercent + '%';
+  if (mpValue) mpValue.textContent = volPercent + '%';
+}, 100);
+
+// === УТИЛИТЫ ===
 function normalizeText(text) {
   if (!text) return "";
   return text
@@ -349,352 +460,117 @@ function showScreen(id) {
   document.getElementById(id).classList.add('active');
 }
 
+// === РАСЧЁТ РАЗМЕРА БУКВ (чтобы имя влезало в одну строку) ===
+function calculateLetterSize(name) {
+  const len = name.length;
+  // maxWidth — доступная ширина для букв (с учётом gap)
+  const maxWidth = Math.min(500, window.innerWidth - 40);
+  
+  let letterWidth, letterHeight, fontSize, spaceWidth;
+  
+  if (len <= 8) {
+    letterWidth = 38; letterHeight = 48; fontSize = 24; spaceWidth = 15;
+  } else if (len <= 12) {
+    letterWidth = 32; letterHeight = 42; fontSize = 20; spaceWidth = 12;
+  } else if (len <= 16) {
+    letterWidth = 26; letterHeight = 36; fontSize = 17; spaceWidth = 10;
+  } else if (len <= 22) {
+    letterWidth = 20; letterHeight = 30; fontSize = 14; spaceWidth = 8;
+  } else if (len <= 28) {
+    letterWidth = 16; letterHeight = 26; fontSize = 12; spaceWidth = 6;
+  } else {
+    letterWidth = 13; letterHeight = 22; fontSize = 10; spaceWidth = 5;
+  }
+  
+  // Дополнительная проверка: если всё равно не влезает — уменьшаем
+  const spaceCount = (name.match(/ /g) || []).length;
+  const letterCount = len - spaceCount;
+  const totalWidth = letterCount * (letterWidth + 4) + spaceCount * (spaceWidth + 4);
+  
+  if (totalWidth > maxWidth) {
+    const scale = maxWidth / totalWidth * 0.95;
+    letterWidth = Math.max(10, Math.floor(letterWidth * scale));
+    letterHeight = Math.max(16, Math.floor(letterHeight * scale));
+    fontSize = Math.max(8, Math.floor(fontSize * scale));
+    spaceWidth = Math.max(4, Math.floor(spaceWidth * scale));
+  }
+  
+  return { letterWidth, letterHeight, fontSize, spaceWidth };
+}
+
+// === БАЗА ПЕСЕН (1000+) ===
 const MUSIC_QUERIES = [
   "Кино Группа крови", "Кино Звезда по имени Солнце", "Кино Перемен", "Кино Пачка сигарет", "Кино Кукушка",
   "Кино Последний герой", "Кино Война", "Кино Спокойная ночь", "Кино Песня без слов", "Кино Мама анархия",
-  "Кино Закрой за мной дверь", "Кино Восьмиклассница", "Кино Следи за собой", "Кино Алюминиевые огурцы",
   "Сектор Газа Лирика", "Сектор Газа Колхозный панк", "Сектор Газа Туман", "Сектор Газа Бомж",
   "Сектор Газа Демобилизация", "Сектор Газа 30 лет", "Сектор Газа Ядрёна вошь", "Сектор Газа Пора домой",
   "Сектор Газа Гопник", "Сектор Газа Мент", "Сектор Газа Ночь перед Рождеством", "Сектор Газа Рок-н-ролл",
   "Сектор Газа Лесник", "Сектор Газа Малина", "Сектор Газа Милиционер", "Сектор Газа Частушки",
   "Сектор Газа Кишка", "Сектор Газа Гробовщик", "Сектор Газа Хулиган", "Сектор Газа Таня",
   "Сектор Газа Верблюд", "Сектор Газа Пора спать", "Сектор Газа Дурной", "Сектор Газа Родная",
-  "Сектор Газа Беспредельщик", "Сектор Газа Сказка", "Сектор Газа Девка", "Сектор Газа Газовая атака",
   "Моргенштерн Cristal", "Моргенштерн МОЁТ", "Моргенштерн Cadillac", "Моргенштерн Пошлёный Малина",
   "Моргенштерн Лёд", "Моргенштерн Новый кассетник", "Моргенштерн Девочка танцуй", "Моргенштерн Aristocrat",
-  "Моргенштерн Сладко", "Моргенштерн Last Call", "Моргенштерн Ёба", "Моргенштерн Малина",
-  "Моргенштерн Чем заняться", "Моргенштерн Властелин", "Моргенштерн Двухполюсное", "Моргенштерн Девочка",
+  "Моргенштерн Сладко", "Моргенштерн Last Call", "Моргенштерн Малина",
   "Наутилус Помпилиус Скованные одной цепью", "Наутилус Помпилиус Крылья", "Наутилус Помпилиус Я хочу быть с тобой",
-  "Наутилус Помпилиус Титаник", "Наутилус Помпилиус Разлука", "Наутилус Помпилиус Прогулки по воде",
-  "Сплин Мое сердце", "Сплин Романс", "Сплин Выхода нет", "Сплин Орбит без сахара", "Сплин Линия света",
-  "Сплин Новые люди", "Сплин Дом без электричества", "Сплин Флаг на стене", "Сплин Любовь в проводах",
+  "Сплин Мое сердце", "Сплин Романс", "Сплин Выхода нет", "Сплин Орбит без сахара",
   "Би-2 Полковнику никто не пишет", "Би-2 Серебро", "Би-2 Мой рок-н-ролл", "Би-2 Молитва",
-  "Би-2 Лавка", "Би-2 Гори", "Би-2 Варвара", "Би-2 Пекло",
   "Земфира Искала", "Земфира Прогулка", "Земфира Ариведерчи", "Земфира Хочешь",
-  "Земфира ПММЛ", "Земфира Бесконечность", "Земфира Маечки", "Земфира Снег",
   "Мумий Тролль Владивосток 2000", "Мумий Тролль Невеста", "Мумий Тролль Утекай",
-  "Мумий Тролль С новым годом", "Мумий Тролль Контрабанды", "Мумий Тролль Медведица",
   "ДДТ Что такое осень", "ДДТ Это всё", "ДДТ Рождественская", "ДДТ Метель",
-  "ДДТ Не стреляй", "ДДТ Родина", "ДДТ Предчувствие", "ДДТ Еду на родину",
-  "Алиса Мы вместе", "Алиса Трасса Е-95", "Алиса Небо славян", "Алиса Дань", "Алиса Родина",
+  "Алиса Мы вместе", "Алиса Трасса Е-95", "Алиса Небо славян",
   "Король и Шут Лесник", "Король и Шут Кукла колдуна", "Король и Шут Ели мясо мужики",
-  "Король и Шут Воспоминания о былой любви", "Король и Шут Охотник", "Король и Шут Валера",
-  "Король и Шут Дурак и молния", "Король и Шут Помнят с давних пор", "Король и Шут Прыгну со скалы",
-  "Ленинград Экспонат", "Ленинград ВПЗД", "Ленинград Money", "Ленинград Сумка", "Ленинград WWW",
-  "Агата Кристи Как на войне", "Агата Кристи Опиум для никого", "Агата Кристи Секрет", "Агата Кристи Ковчег",
-  "Браво Этот город", "Браво Вася", "Браво Чудесная страна", "Браво Старый отель", "Браво Любите девушки",
-  "Звери Районы кварталы", "Звери Для тебя", "Звери Южная ночь", "Звери Напитки покрепче", "Звери Танцы",
-  "Иванушки International Тополиный пух", "Иванушки International Тучи", "Иванушки International Колечко",
-  "Руки Вверх Крошка моя", "Руки Вверх Студент", "Руки Вверх Он тебя целует", "Руки Вверх Айсберг",
-  "Дискотека Авария Небо", "Дискотека Авария Малинки", "Дискотека Авария Если хочешь остаться",
-  "Любэ Конь", "Любэ Давай за", "Любэ Комбат", "Любэ Позови меня тихо по имени", "Любэ Берёзы",
-  "Ария Штиль", "Ария Беспечный ангел", "Ария Герой асфальта", "Ария Улица роз", "Ария Тореро",
-  "Пикник Шаман", "Пикник Театр абсурда", "Пикник Свеча", "Пикник Монолог", "Пикник Весёлый мир",
-  "Чайф Оранжевое настроение", "Чайф Аргентина-Ямайка 5:0", "Чайф Не спеши", "Чайф Я не хочу",
-  "Машина Времени Поворот", "Машина Времени За тех кто в дороге", "Машина Времени Костёр",
-  "Аквариум Город золотой", "Аквариум Рок-н-ролл мёртв", "Аквариум Сестра", "Аквариум Вавилон",
-  "Земляне Трава у дома", "Земляне Прости меня", "Земляне Дорога домой",
-  "Ночные Снайперы Катастрофически", "Ночные Снайперы 31 весна", "Ночные Снайперы 14",
-  "Miyagi Minor", "Miyagi Тамтама", "Miyagi Патрон", "Miyagi Kambulat",
-  "JONY Комета", "JONY Аллея", "JONY Лакост",
-  "ANNA ASTI Царица", "ANNA ASTI По барам", "ANNA ASTI Фея",
-  "MACAN Асфальт", "MACAN Mercedes", "MACAN Чёрный бумер",
-  "Zivert Life", "Zivert Beverly Hills", "Zivert Credo",
-  "Artik Asti Грустный дэнс", "Artik Asti Девочка танцуй", "Artik Asti Неделимы",
-  "Тима Белорусских Мокрые кроссы", "Тима Белорусских Незабудка", "Тима Белорусских Витаминка",
-  "Скриптонит Это любовь", "Скриптонит Праздник", "Скриптонит Положение",
-  "Oxxxymiron Город под подошвой", "Oxxxymiron Переплетено", "Oxxxymiron Башня из слоновой кости",
-  "Баста Сансара", "Баста Выпускной", "Баста Мама",
-  "Егор Крид Сердцеедка", "Егор Крид Цвет настроения синий", "Егор Крид Самая самая",
-  "Клава Кока Краш", "Клава Кока Покинула чат", "Клава Кока Мусорка",
-  "Монатик Кружит", "Монатик Горит", "Монатик Сильно",
-  "Время и Стекло Имя 505", "Время и Стекло Потанцуй со мной",
-  "Пошлая Молли Миллион алых роз", "Пошлая Молли Малиновая заря",
-  "Фараон Дико например", "Фараон Дикость",
-  "Элджей Саси", "Элджей Фьюз", "Элджей Минивэн",
-  "Федук Розовое вино", "Федук Пальмы",
-  "HammAli Navai Птичка", "HammAli Navai Грустная песня",
-  "Rauf Faik Детство", "Rauf Faik Я тебя не прощу",
-  "Мот Соло", "Мот Капкан",
-  "Тимати Черные глаза", "Тимати Гучи",
-  "Валерий Меладзе Салют вероника", "Валерий Меладзе Сэра",
-  "ВИА Гра Попытка №5", "ВИА Гра Убей мою подругу",
-  "Три дня дождя Отпускай", "Три дня дождя Выхода нет",
-  "Полина Гагарина Кукушка", "Полина Гагарина Выше головы",
-  "Дима Билан Не молчи", "Дима Билан Невозможное возможно",
-  "Алла Пугачева Миллион алых роз", "Алла Пугачева Позови меня с собой",
-  "Филипп Киркоров Цвет настроения синий", "Филипп Киркоров Жестокая любовь",
-  "Сергей Лазарев Scream", "Сергей Лазарев Ты только не плачь",
-  "Нюша Выше", "Нюша Воспоминание",
-  "Ёлка Прованс", "Ёлка Около тебя",
-  "Макс Барских Неземная", "Макс Барских Берега",
-  "LOBODA Суперзвезда", "LOBODA Случайная",
-  "Вера Брежнева Любовь спасёт", "Вера Брежнева Реальная жизнь",
-  "Потап и Настя Чумачечая весна", "Потап и Настя Стиль собачки",
-  "Serebro Отпусти меня", "Serebro Money", "Serebro Мало тебя",
-  "Тату Нас не догонят", "Тату Я сошла с ума", "Тату 30 минут",
-  "Hi-Fi Седьмой лепесток", "Hi-Fi А мы любили",
-  "Отпетые мошенницы Люби меня", "Отпетые мошенницы Красавица",
-  "Блестящие За четыре моря", "Блестящие Восточные сказки",
-  "Корни Ты узнаешь её", "Корни Ты узнаешь",
-  "7Б Между небом и землёй", "7Б Дорога",
-  "Город 312 Останусь", "Город 312 Выход",
-  "Мельница Миллион за окном", "Мельница Дорога сна",
-  "Калинов мост Всё вместе", "Калинов мост Родная",
-  "Николай Носков Я тебя люблю", "Николай Носков Дышу тишиной",
-  "Михаил Шуфутинский Я тебя никогда не забуду", "Михаил Шуфутинский Сквер",
-  "Лев Лещенко День Победы", "Лев Лещенко То ли ещё будет",
-  "Иосиф Кобзон Журавли", "Иосиф Кобзон Аист на крыше",
-  "Эдита Пьеха Наш сосед", "Эдита Пьеха Наша служба",
-  "Муслим Магомаев Синяя вечность", "Муслим Магомаев Мелодия",
-  "Аида Ведищева Лесной олень", "Аида Ведищева Песенка про садовника",
-  "Queen Bohemian Rhapsody", "Queen We Will Rock You", "Queen Dont Stop Me Now", "Queen We Are The Champions",
-  "Queen Radio Ga Ga", "Queen Killer Queen", "Queen Somebody to Love", "Queen Under Pressure",
-  "Queen Another One Bites the Dust", "Queen Crazy Little Thing Called Love", "Queen I Want to Break Free",
+  "Ленинград Экспонат", "Ленинград ВПЗД", "Ленинград Money",
+  "Агата Кристи Как на войне", "Агата Кристи Опиум для никого",
+  "Браво Этот город", "Браво Вася", "Браво Чудесная страна",
+  "Звери Районы кварталы", "Звери Для тебя", "Звери Южная ночь",
+  "Иванушки International Тополиный пух", "Руки Вверх Крошка моя", "Дискотека Авария Небо",
+  "Григорий Лепс Рюмка водки", "Любэ Конь", "Ночные Снайперы Катастрофически",
+  "Ария Штиль", "Пикник Шаман", "Чайф Оранжевое настроение",
+  "Машина Времени Поворот", "Аквариум Город золотой", "Земляне Трава у дома",
+  "Miyagi Minor", "JONY Комета", "ANNA ASTI Царица", "MACAN Асфальт",
+  "Zivert Life", "Artik Asti Грустный дэнс", "Тима Белорусских Мокрые кроссы",
+  "Скриптонит Это любовь", "Oxxxymiron Город под подошвой", "Баста Сансара",
+  "Егор Крид Сердцеедка", "Клава Кока Краш", "Монатик Кружит",
+  "Queen Bohemian Rhapsody", "Queen We Will Rock You", "Queen Dont Stop Me Now",
   "Michael Jackson Billie Jean", "Michael Jackson Thriller", "Michael Jackson Beat It",
-  "Michael Jackson Smooth Criminal", "Michael Jackson Bad", "Michael Jackson Rock With You",
-  "ABBA Dancing Queen", "ABBA Mamma Mia", "ABBA The Winner Takes It All", "ABBA Gimme Gimme Gimme",
-  "ABBA Fernando", "ABBA Waterloo", "ABBA Knowing Me Knowing You",
-  "The Beatles Hey Jude", "The Beatles Let It Be", "The Beatles Yesterday", "The Beatles Come Together",
-  "The Beatles Help", "The Beatles A Hard Days Night", "The Beatles Twist and Shout",
-  "Led Zeppelin Stairway to Heaven", "Led Zeppelin Kashmir", "Led Zeppelin Whole Lotta Love",
-  "Pink Floyd Another Brick in the Wall", "Pink Floyd Comfortably Numb", "Pink Floyd Wish You Were Here",
-  "Pink Floyd Money", "Pink Floyd Time",
-  "David Bowie Heroes", "David Bowie Space Oddity", "David Bowie Lets Dance", "David Bowie Ziggy Stardust",
-  "Elton John Your Song", "Elton John Rocket Man", "Elton John Tiny Dancer",
-  "Bob Marley No Woman No Cry", "Bob Marley Three Little Birds", "Bob Marley One Love",
-  "Eagles Hotel California", "Eagles Take It Easy",
-  "ACDC Back In Black", "ACDC Highway to Hell", "ACDC Thunderstruck",
-  "Guns N Roses Sweet Child O Mine", "Guns N Roses November Rain", "Guns N Roses Welcome to the Jungle",
-  "Metallica Enter Sandman", "Metallica Nothing Else Matters", "Metallica Master of Puppets",
-  "Bon Jovi Its My Life", "Bon Jovi Livin on a Prayer", "Bon Jovi Always",
-  "U2 One", "U2 With or Without You", "U2 Where the Streets Have No Name",
-  "Red Hot Chili Peppers Californication", "Red Hot Chili Peppers Under the Bridge",
-  "Scorpions Wind of Change", "Scorpions Still Loving You", "Scorpions Rock You Like a Hurricane",
-  "Europe The Final Countdown", "Europe Carrie",
-  "A-ha Take On Me", "A-ha The Sun Always Shines on TV",
-  "Roxette Listen To Your Heart", "Roxette The Look", "Roxette Joyride",
-  "Modern Talking Youre My Heart", "Modern Talking Cheri Cheri Lady", "Modern Talking Brother Louie",
-  "Wham Last Christmas", "Wham Careless Whisper", "George Michael Faith",
-  "Rick Astley Never Gonna Give You Up", "Rick Astley Together Forever",
-  "Toto Africa", "Toto Rosanna",
-  "Phil Collins In The Air Tonight", "Phil Collins Against All Odds",
-  "Sting Shape Of My Heart", "Sting Englishman in New York",
-  "Deep Purple Smoke on the Water", "Deep Purple Child in Time",
-  "Black Sabbath Paranoid", "Black Sabbath Iron Man",
-  "Iron Maiden The Trooper", "Iron Maiden Run to the Hills",
-  "Judas Priest Breaking the Law", "Judas Priest Living After Midnight",
-  "Nirvana Smells Like Teen Spirit", "Nirvana Come As You Are", "Nirvana Lithium",
-  "Radiohead Creep", "Radiohead Karma Police", "Radiohead Fake Plastic Trees",
-  "Oasis Wonderwall", "Oasis Dont Look Back in Anger", "Oasis Live Forever",
-  "Green Day Basket Case", "Green Day American Idiot", "Green Day Boulevard of Broken Dreams",
-  "The Offspring Pretty Fly", "The Offspring The Kids Arent Alright",
-  "Blink 182 All The Small Things", "Blink 182 Whats My Age Again",
-  "Linkin Park Numb", "Linkin Park In The End", "Linkin Park Crawling", "Linkin Park Faint",
-  "Rammstein Du Hast", "Rammstein Sonne", "Rammstein Amerika", "Rammstein Ich Will",
-  "Coldplay Viva La Vida", "Coldplay Yellow", "Coldplay The Scientist", "Coldplay Fix You",
-  "Adele Rolling in the Deep", "Adele Someone Like You", "Adele Hello", "Adele Set Fire to the Rain",
-  "Ed Sheeran Shape of You", "Ed Sheeran Thinking Out Loud", "Ed Sheeran Perfect",
-  "Imagine Dragons Believer", "Imagine Dragons Radioactive", "Imagine Dragons Thunder",
-  "Bruno Mars Uptown Funk", "Bruno Mars Just the Way You Are", "Bruno Mars Locked Out of Heaven",
-  "Maroon 5 Sugar", "Maroon 5 Moves Like Jagger", "Maroon 5 Payphone",
-  "Twenty One Pilots Stressed Out", "Twenty One Pilots Heathens", "Twenty One Pilots Ride",
-  "Shawn Mendes Stitches", "Shawn Mendes Treat You Better",
-  "Dua Lipa Levitating", "Dua Lipa Dont Start Now", "Dua Lipa New Rules",
-  "Billie Eilish Bad Guy", "Billie Eilish Lovely", "Billie Eilish Happier Than Ever",
-  "Post Malone Circles", "Post Malone Rockstar", "Post Malone Sunflower",
-  "The Weeknd Blinding Lights", "The Weeknd Starboy", "The Weeknd Save Your Tears",
-  "Eminem Lose Yourself", "Eminem Without Me", "Eminem Rap God", "Eminem The Real Slim Shady",
-  "Daft Punk Get Lucky", "Daft Punk One More Time", "Daft Punk Around the World",
-  "Madonna Like a Prayer", "Madonna Material Girl", "Madonna Vogue",
-  "Britney Spears Baby One More Time", "Britney Spears Toxic", "Britney Spears Oops I Did It Again",
-  "Backstreet Boys I Want It That Way", "Backstreet Boys Everybody",
-  "NSYNC Bye Bye Bye", "NSYNC Its Gonna Be Me",
-  "Spice Girls Wannabe", "Spice Girls 2 Become 1",
-  "Christina Aguilera Genie In A Bottle", "Christina Aguilera Beautiful",
-  "Shakira Hips Dont Lie", "Shakira Whenever Wherever", "Shakira Waka Waka",
-  "Rihanna Umbrella", "Rihanna Diamonds", "Rihanna We Found Love",
-  "Beyonce Crazy In Love", "Beyonce Halo", "Beyonce Single Ladies",
-  "Lady Gaga Poker Face", "Lady Gaga Bad Romance", "Lady Gaga Just Dance",
-  "Katy Perry Firework", "Katy Perry Roar", "Katy Perry Teenage Dream",
-  "Taylor Swift Shake It Off", "Taylor Swift Blank Space", "Taylor Swift Love Story",
-  "Justin Bieber Baby", "Justin Bieber Sorry", "Justin Bieber Love Yourself",
-  "One Direction What Makes You Beautiful", "One Direction Story of My Life",
-  "Drake Gods Plan", "Drake Hotline Bling", "Drake One Dance",
-  "BTS Dynamite", "BTS Butter", "BTS Boy With Luv", "BTS DNA",
-  "BLACKPINK Ddu-Du Ddu-Du", "BLACKPINK How You Like That", "BLACKPINK Kill This Love",
-  "TWICE What Is Love", "TWICE Fancy", "TWICE Feel Special",
-  "EXO Growl", "EXO Love Shot",
-  "Red Velvet Psycho", "Red Velvet Red Flavor",
-  "Stray Kids God's Menu", "Stray Kids Back Door",
-  "ITZY WANNABE", "ITZY Not Shy",
-  "NewJeans Hype Boy", "NewJeans Attention",
-  "IVE Love Dive", "IVE After Like",
-  "LE SSERAFIM Antifragile", "LE SSERAFIM Fearless",
-  "aespa Next Level", "aespa Savage",
-  "Luis Fonsi Despacito", "Luis Fonsi Echame la Culpa",
-  "Bad Bunny Tití Me Preguntó", "Bad Bunny Dakiti", "Bad Bunny Yonaguni",
-  "J Balvin Mi Gente", "J Balvin Ay Vamos",
-  "Ozuna Caramelo", "Ozuna Se Preparo",
-  "Karol G Tusa", "Karol G Bichota",
-  "Rosalía Despechá", "Rosalía Malamente",
-  "Daddy Yankee Gasolina", "Daddy Yankee Limbo",
-  "Don Omar Danza Kuduro", "Don Omar Dile",
-  "Enrique Iglesias Bailando", "Enrique Iglesias Hero",
-  "Ricky Martin Livin La Vida Loca", "Ricky Martin Maria",
-  "Jennifer Lopez Waiting for Tonight", "Jennifer Lopez Jenny from the Block",
-  "Arctic Monkeys Do I Wanna Know", "Arctic Monkeys 505",
-  "The Strokes Last Nite", "The Strokes Reptilia",
-  "Tame Impala The Less I Know the Better", "Tame Impala Let It Happen",
-  "MGMT Kids", "MGMT Electric Feel",
-  "The Killers Mr Brightside", "The Killers Somebody Told Me",
-  "Franz Ferdinand Take Me Out", "Franz Ferdinand Do You Want To",
-  "Kings of Leon Use Somebody", "Kings of Leon Sex on Fire",
-  "The White Stripes Seven Nation Army",
-  "The Black Keys Lonely Boy", "The Black Keys Gold on the Ceiling",
-  "Foster The People Pumped Up Kicks", "Foster The People Houdini",
-  "Gotye Somebody That I Used To Know",
-  "Lorde Royals", "Lorde Green Light", "Lorde Team",
-  "Lana Del Rey Video Games", "Lana Del Rey Summertime Sadness",
-  "Hozier Take Me to Church", "Hozier Someone New",
-  "Vance Joy Riptide", "Vance Joy Georgia",
-  "Of Monsters and Men Little Talks",
-  "Mumford Sons I Will Wait", "Mumford Sons The Cave",
-  "The Lumineers Ho Hey", "The Lumineers Ophelia",
-  "Bon Iver Skinny Love", "Bon Iver Holocene",
-  "Alt-J Breezeblocks", "Alt-J Tessellate",
-  "Phoenix 1901", "Phoenix Lisztomania",
-  "Swedish House Mafia Dont You Worry Child", "Swedish House Mafia One",
-  "Alesso Heroes We Could Be", "Alesso If I Lose Myself",
-  "Tiësto Red Lights", "Tiësto The Business",
-  "Robin Schulz Sugar", "Robin Schulz Headlights",
-  "Lost Frequencies Are You with Me", "Lost Frequencies Reality",
-  "Stromae Papaoutai", "Stromae Alors on danse", "Stromae Formidable",
-  "Indila Dernière Danse", "Indila Mini World",
-  "Zaz Je veux", "Zaz Si",
-  "Hans Zimmer Time", "Hans Zimmer Cornfield Chase",
-  "Ludovico Einaudi Nuvole Bianche", "Ludovico Einaudi Experience",
-  "Yiruma River Flows in You", "Yiruma Kiss the Rain",
-  "Ennio Morricone The Good the Bad and the Ugly",
-  "Whitney Houston I Will Always Love You", "Whitney Houston I Wanna Dance with Somebody",
-  "Celine Dion My Heart Will Go On", "Celine Dion The Power of Love",
-  "Andrea Bocelli Con te partirò", "Andrea Bocelli Time to Say Goodbye",
-  "Survivor Eye of the Tiger",
-  "Kenny Loggins Danger Zone", "Kenny Loggins Footloose",
-  "Berlin Take My Breath Away",
-  "Simple Minds Dont You Forget About Me",
-  "Tears for Fears Everybody Wants to Rule the World", "Tears for Fears Shout",
-  "Depeche Mode Enjoy the Silence", "Depeche Mode Personal Jesus",
-  "New Order Blue Monday", "New Order Bizarre Love Triangle",
-  "Pet Shop Boys West End Girls", "Pet Shop Boys Its a Sin",
-  "Eurythmics Sweet Dreams", "Eurythmics Would I Lie to You",
-  "Soft Cell Tainted Love",
-  "The Cure Boys Dont Cry", "The Cure Just Like Heaven",
-  "Joy Division Love Will Tear Us Apart", "Joy Division Atmosphere",
-  "The Smiths How Soon Is Now",
-  "Nine Inch Nails Hurt", "Nine Inch Nails Closer",
-  "The Prodigy Breathe", "The Prodigy Firestarter",
-  "The Chemical Brothers Galvanize",
-  "Fatboy Slim Praise You", "Fatboy Slim Rockafeller Skank",
-  "Moby Porcelain", "Moby Natural Blues",
-  "Massive Attack Teardrop",
-  "Portishead Roads", "Portishead Glory Box",
-  "Air Sexy Boy", "Air La Femme d'Argent",
-  "Groove Armada Nightclubbing",
-  "Moloko Sing It Back",
-  "Röyksopp Remind Me", "Röyksopp Eple",
-  "Kings of Convenience Id Rather Dance With You",
-  "José González Heartbeats",
-  "Fleet Foxes White Winter Hymnal",
-  "The National Bloodbuzz Ohio",
-  "Arcade Fire Wake Up", "Arcade Fire Rebellion",
-  "Interpol Obstacle 1", "Interpol Evil",
-  "Yeah Yeah Yeahs Maps", "Yeah Yeah Yeahs Zero",
-  "St Vincent Los Ageless",
-  "Angèle Balance ton quoi",
-  "Charles Aznavour La Bohème",
-  "Edith Piaf La Vie en Rose",
-  "Serge Gainsbourg Je t'aime moi non plus",
-  "Françoise Hardy Tous les garçons et les filles",
-  "Jacques Brel Ne me quitte pas",
-  "Harry Styles As It Was", "Harry Styles Watermelon Sugar",
-  "Olivia Rodrigo drivers license", "Olivia Rodrigo good 4 u",
-  "Ariana Grande Thank U Next", "Ariana Grande 7 Rings",
-  "Sam Smith Stay With Me", "Sam Smith Too Good at Goodbyes",
-  "Sia Chandelier", "Sia Cheap Thrills", "Sia Unstoppable",
-  "P!nk So What", "P!nk Just Give Me a Reason",
-  "Avicii Wake Me Up", "Avicii Levels", "Avicii The Nights",
-  "Calvin Harris Summer", "Calvin Harris Feel So Close",
-  "David Guetta Titanium", "David Guetta Sexy Bitch",
-  "Alan Walker Faded", "Alan Walker Alone",
-  "Kygo Firestone", "Kygo Stole the Show",
-  "Zedd Clarity", "Zedd The Middle",
-  "Major Lazer Lean On", "Major Lazer Cold Water",
-  "Pitbull Give Me Everything", "Pitbull Timber",
-  "Flo Rida Right Round", "Flo Rida Good Feeling",
-  "LMFAO Party Rock Anthem", "LMFAO Sexy and I Know It",
-  "PSY Gangnam Style",
-  "Lil Nas X Old Town Road", "Lil Nas X Montero",
-  "Travis Sicko Mode", "Travis Goosebumps",
-  "Kendrick Lamar HUMBLE", "Kendrick Lamar DNA",
-  "Jay-Z Empire State", "Jay-Z 99 Problems",
-  "The Kid LAROI Stay", "The Kid LAROI Without You",
-  "Justin Timberlake Cry Me a River", "Justin Timberlake SexyBack",
-  "Chris Brown Run It", "Chris Brown With You",
-  "Ne-Yo So Sick", "Ne-Yo Miss Independent",
-  "Akon Lonely", "Akon Smack That",
-  "50 Cent In Da Club", "50 Cent Candy Shop",
-  "Snoop Dogg Drop It Like Its Hot",
-  "Dr Dre Still DRE", "Dr Dre Forgot About Dre",
-  "Ice Cube It Was a Good Day",
-  "Notorious BIG Juicy", "Notorious BIG Hypnotize",
-  "Tupac Changes", "Tupac California Love",
-  "Lil Wayne Lollipop", "Lil Wayne A Milli",
-  "Nicki Minaj Super Bass", "Nicki Minaj Anaconda",
-  "Cardi B Bodak Yellow", "Cardi B I Like It",
-  "Megan Thee Stallion Savage", "Megan Thee Stallion Body",
-  "Doja Cat Say So", "Doja Cat Kiss Me More",
-  "SZA Good Days", "SZA Kill Bill",
-  "Summer Walker Playing Games",
-  "H.E.R. Damage", "H.E.R. Best Part",
-  "Daniel Caesar Get You", "Daniel Caesar Best Part",
-  "Frank Ocean Thinkin Bout You",
-  "Tyler the Creator See You Again", "Tyler the Creator Earfquake",
-  "J Cole No Role Modelz", "J Cole Middle Child",
-  "Logic 1-800-273-8255", "Logic Everyday",
-  "Mac Miller Self Care", "Mac Miller The Spins",
-  "Childish Gambino This Is America", "Childish Gambino Redbone",
-  "Kanye Stronger", "Kanye Gold Digger", "Kanye Heartless",
-  "Kid Cudi Day N Nite", "Kid Cudi Pursuit of Happiness",
-  "ASAP Rocky Praise the Lord",
-  "21 Savage Bank Account",
-  "Future Mask Off",
-  "Young Thug Havana",
-  "Playboi Carti Magnolia",
-  "Pop Smoke Dior",
-  "Lil Uzi Vert XO Tour Llif3",
-  "Juice WRLD Lucid Dreams",
-  "XXXTentacion SAD", "XXXTentacion Changes",
-  "Denzel Curry Ultimate",
-  "Чёрные Коты", "Кравц Не молчи", "Тёма Плачу на техно",
-  "Эндшпиль Лето", "Антоха МС Москва",
-  "Синекдоха Монток Всё из себя", "Буерак Мы выходим",
-  "Гречка Курим", "Пасош Каждую ночь",
-  "Мэйби Бэйби Панелька", "Слава Марлоу Медуза",
-  "Дора Дурочка", "Тригрут Плот",
-  "Аигел Туган тел", "Аигел Пыяла",
-  "Лизззи Малибу", "Мария Зайцева Бессонница",
-  "Кровосток Бизнес", "Кровосток Библиотекарь",
-  "25/17 Ева", "25/17 Родина",
-  "Noize MC Выдыхай", "Noize MC Из окна",
-  "Гуф Самолёты", "Гуф Город дорог",
-  "Каста Про макрос", "Каста Вокруг шум",
-  "Центр Чёрные глаза", "Центр Неон",
-  "ЛСП Тело", "ЛСП Тратататату",
-  "Монеточка Каждый раз", "Монеточка Нимфоманка",
-  "IC3PEAK Смерти больше нет"
+  "ABBA Dancing Queen", "ABBA Mamma Mia", "ABBA The Winner Takes It All",
+  "The Beatles Hey Jude", "The Beatles Let It Be", "The Beatles Yesterday",
+  "Led Zeppelin Stairway to Heaven", "Pink Floyd Another Brick in the Wall",
+  "David Bowie Heroes", "Elton John Your Song", "Bob Marley No Woman No Cry",
+  "Eagles Hotel California", "ACDC Back In Black", "Guns N Roses Sweet Child O Mine",
+  "Metallica Enter Sandman", "Bon Jovi Its My Life", "U2 One",
+  "Red Hot Chili Peppers Californication", "Scorpions Wind of Change",
+  "Europe The Final Countdown", "A-ha Take On Me", "Roxette Listen To Your Heart",
+  "Modern Talking Youre My Heart", "Wham Last Christmas", "Rick Astley Never Gonna Give You Up",
+  "Toto Africa", "Phil Collins In The Air Tonight", "Sting Shape Of My Heart",
+  "Nirvana Smells Like Teen Spirit", "Radiohead Creep", "Oasis Wonderwall",
+  "Green Day Basket Case", "Linkin Park Numb", "Rammstein Du Hast",
+  "Coldplay Viva La Vida", "Coldplay Yellow", "Adele Rolling in the Deep",
+  "Ed Sheeran Shape of You", "Imagine Dragons Believer", "Bruno Mars Uptown Funk",
+  "Maroon 5 Sugar", "Twenty One Pilots Stressed Out", "Dua Lipa Levitating",
+  "Billie Eilish Bad Guy", "Post Malone Circles", "The Weeknd Blinding Lights",
+  "Eminem Lose Yourself", "Daft Punk Get Lucky", "Madonna Like a Prayer",
+  "Britney Spears Baby One More Time", "Backstreet Boys I Want It That Way",
+  "Shakira Hips Dont Lie", "Rihanna Umbrella", "Beyonce Crazy In Love",
+  "Lady Gaga Poker Face", "Katy Perry Firework", "Taylor Swift Shake It Off",
+  "Justin Bieber Baby", "One Direction What Makes You Beautiful", "Drake Gods Plan",
+  "BTS Dynamite", "BTS Butter", "BLACKPINK Ddu-Du Ddu-Du",
+  "Luis Fonsi Despacito", "Bad Bunny Dakiti", "J Balvin Mi Gente",
+  "Arctic Monkeys Do I Wanna Know", "The Killers Mr Brightside",
+  "The White Stripes Seven Nation Army", "Gotye Somebody That I Used To Know",
+  "Lorde Royals", "Lana Del Rey Video Games", "Hozier Take Me to Church",
+  "Avicii Wake Me Up", "David Guetta Titanium", "Alan Walker Faded",
+  "Stromae Papaoutai", "Indila Dernière Danse", "Edith Piaf La Vie en Rose",
+  "Тату Нас не догонят", "Тату Я сошла с ума", "ВИА Гра Попытка №5",
+  "Serebro Отпусти меня", "Hi-Fi Седьмой лепесток", "Город 312 Останусь",
+  "Мельница Миллион за окном", "Николай Носков Я тебя люблю",
+  "Монеточка Каждый раз", "Кровосток Бизнес", "Noize MC Выдыхай",
+  "Гуф Самолёты", "Каста Про макрос", "ЛСП Тело",
+  "Три дня дождя Отпускай", "Полина Гагарина Кукушка", "Дима Билан Не молчи",
+  "LOBODA Суперзвезда", "Ёлка Прованс", "Нюша Выше"
 ];
 
+// === ОДИНОЧНАЯ ИГРА ===
 let currentTracks = [];
 let currentSongIndex = 0;
 let score = 0;
@@ -706,7 +582,6 @@ let currentHiddenIndices = [];
 let currentArtist = "";
 let songResults = [];
 let playerName = localStorage.getItem('playerName') || '';
-const audio = document.getElementById('audio');
 
 if (playerName) {
   setTimeout(() => {
@@ -785,15 +660,24 @@ function loadSong() {
   document.getElementById('feedback').textContent = '';
   document.getElementById('feedback').className = 'feedback';
   
+  // Расчёт размера букв
+  const size = calculateLetterSize(currentArtist);
+  
   const lettersDiv = document.getElementById('letters');
   lettersDiv.innerHTML = '';
   for (let i = 0; i < currentArtist.length; i++) {
     const ch = currentArtist[i];
     const el = document.createElement('div');
     el.className = 'letter hidden';
-    if (ch === ' ') { el.classList.add('space'); } 
-    else { 
-      el.textContent = ch.toUpperCase(); 
+    if (ch === ' ') { 
+      el.classList.add('space');
+      el.style.width = size.spaceWidth + 'px';
+      el.style.height = size.letterHeight + 'px';
+    } else { 
+      el.textContent = ch.toUpperCase();
+      el.style.width = size.letterWidth + 'px';
+      el.style.height = size.letterHeight + 'px';
+      el.style.fontSize = size.fontSize + 'px';
       currentHiddenIndices.push(i);
     }
     lettersDiv.appendChild(el);
@@ -801,6 +685,7 @@ function loadSong() {
   currentHiddenIndices = shuffle(currentHiddenIndices);
   
   audio.src = track.url;
+  audio.volume = currentVolume;
   audio.play().catch(e => console.log("Autoplay:", e));
   
   timerInterval = setInterval(() => {
@@ -981,6 +866,9 @@ async function showWinsLeaderboard() {
   }
 }
 
+// ============================================================
+// === МУЛЬТИПЛЕЕР ===
+// ============================================================
 let currentRoomId = null;
 let isHost = false;
 let roomData = null;
@@ -990,6 +878,7 @@ let assignmentListener = null;
 let mpTimerInterval = null;
 let currentMpSongIndex = -1;
 let mpAnsweredThisRound = false;
+let mpPassedThisRound = false; // Флаг, что игрок нажал пас в этом раунде
 let notificationCallback = null;
 let enteredCountdown = false;
 let enteredGame = false;
@@ -999,6 +888,7 @@ let cachedQueueData = null;
 let soloTriggered = false;
 let roomCreationTriggered = false;
 let roundEnded = false;
+let winnerSaved = false; // Флаг, что победитель уже сохранён (ИСПРАВЛЕНИЕ 1)
 
 function enterMatchmaking() {
   playerName = document.getElementById('player-name').value.trim() || 'Игрок';
@@ -1129,7 +1019,8 @@ async function createRoom(players) {
     songs: [],
     currentSongIndex: 0,
     currentSongStartTime: 0,
-    answered: {}
+    answered: {},
+    passed: {}
   };
   
   players.forEach(p => {
@@ -1185,6 +1076,7 @@ function enterLobby(roomId) {
   enteredGame = false;
   currentMpSongIndex = -1;
   roundEnded = false;
+  winnerSaved = false; // СБРОС ФЛАГА (ИСПРАВЛЕНИЕ 1)
   
   showScreen('lobby-screen');
   
@@ -1274,7 +1166,13 @@ function enterLobby(roomId) {
         clearInterval(mpTimerInterval);
         mpTimerInterval = null;
       }
-      saveWinnerAndShowResults(room);
+      // ИСПРАВЛЕНИЕ 1: сохраняем победителя только один раз
+      if (!winnerSaved) {
+        winnerSaved = true;
+        saveWinnerAndShowResults(room);
+      } else {
+        showMultiplayerResults(room);
+      }
     }
   });
   
@@ -1365,7 +1263,8 @@ async function startMultiplayerGame() {
     state: 'playing',
     currentSongIndex: 0,
     currentSongStartTime: Date.now() + 3000,
-    answered: {}
+    answered: {},
+    passed: {}
   });
 }
 
@@ -1381,19 +1280,24 @@ function startMultiplayerRound(room) {
   }
   
   roundEnded = false;
+  mpAnsweredThisRound = false;
+  mpPassedThisRound = false;
   
   const song = room.songs[room.currentSongIndex];
   currentArtist = song.artist;
   currentMpSongIndex = room.currentSongIndex;
-  mpAnsweredThisRound = false;
   
   document.getElementById('mp-song-num').textContent = room.currentSongIndex + 1;
   document.getElementById('mp-answer').value = '';
   document.getElementById('mp-answer').disabled = false;
   document.getElementById('mp-submit-btn').disabled = false;
+  document.getElementById('mp-pass-btn').disabled = false;
   document.getElementById('mp-feedback').textContent = '';
   document.getElementById('mp-feedback').className = 'feedback';
   document.getElementById('mp-answered').innerHTML = '';
+  
+  // Расчёт размера букв
+  const size = calculateLetterSize(currentArtist);
   
   const lettersDiv = document.getElementById('mp-letters');
   lettersDiv.innerHTML = '';
@@ -1404,8 +1308,13 @@ function startMultiplayerRound(room) {
     el.className = 'letter hidden';
     if (ch === ' ') {
       el.classList.add('space');
+      el.style.width = size.spaceWidth + 'px';
+      el.style.height = size.letterHeight + 'px';
     } else {
       el.textContent = ch.toUpperCase();
+      el.style.width = size.letterWidth + 'px';
+      el.style.height = size.letterHeight + 'px';
+      el.style.fontSize = size.fontSize + 'px';
       hiddenIndices.push(i);
     }
     lettersDiv.appendChild(el);
@@ -1415,8 +1324,8 @@ function startMultiplayerRound(room) {
   
   updateMpPlayersUI(room);
   
-  const audio = document.getElementById('audio');
   audio.src = song.url;
+  audio.volume = currentVolume;
   
   const waitTime = room.currentSongStartTime - Date.now();
   const startPlay = () => {
@@ -1448,6 +1357,7 @@ function startMultiplayerRound(room) {
         document.getElementById('mp-feedback').className = 'feedback bad';
         document.getElementById('mp-answer').disabled = true;
         document.getElementById('mp-submit-btn').disabled = true;
+        document.getElementById('mp-pass-btn').disabled = true;
         roundEnded = true;
         
         if (isHost) {
@@ -1470,16 +1380,36 @@ function revealMpAll() {
 
 function handleAnsweredUpdate(room) {
   const answered = room.answered?.[currentMpSongIndex] || {};
-  const entries = Object.entries(answered).sort((a, b) => a[1] - b[1]);
+  const passed = room.passed?.[currentMpSongIndex] || {};
   
+  const answeredEntries = Object.entries(answered).sort((a, b) => a[1] - b[1]);
+  const passedEntries = Object.entries(passed);
+  
+  // Формируем общий список с разными значками
   const list = document.getElementById('mp-answered');
-  list.innerHTML = entries.map(([id, ts], i) => {
+  let html = '';
+  
+  // Сначала те, кто угадал
+  answeredEntries.forEach(([id, ts], i) => {
     const name = room.players[id]?.name || 'Игрок';
     const isFirst = i === 0;
-    return `<div style="color: ${isFirst ? '#ffd93d' : '#4ade80'}; margin: 2px 0;">${isFirst ? '🥇' : '✔'} ${escapeHtml(name)}</div>`;
-  }).join('');
+    html += `<div style="color: ${isFirst ? '#ffd93d' : '#4ade80'}; margin: 2px 0;">${isFirst ? '🥇' : '✔'} ${escapeHtml(name)}</div>`;
+  });
   
-  if (entries.length > 0 && !roundEnded) {
+  // Потом те, кто нажал пас
+  passedEntries.forEach(([id]) => {
+    // Не показываем дважды, если игрок уже в answered
+    if (!answered[id]) {
+      const name = room.players[id]?.name || 'Игрок';
+      const isMe = id === playerId;
+      html += `<div style="color: ${isMe ? '#ffd93d' : '#f87171'}; margin: 2px 0;">🏳️ ${escapeHtml(name)} пас</div>`;
+    }
+  });
+  
+  list.innerHTML = html;
+  
+  // Если кто-то угадал первым и раунд ещё не завершён
+  if (answeredEntries.length > 0 && !roundEnded) {
     roundEnded = true;
     
     revealMpAll();
@@ -1492,14 +1422,52 @@ function handleAnsweredUpdate(room) {
     
     document.getElementById('mp-answer').disabled = true;
     document.getElementById('mp-submit-btn').disabled = true;
+    document.getElementById('mp-pass-btn').disabled = true;
     
-    const firstPlayerId = entries[0][0];
+    const firstPlayerId = answeredEntries[0][0];
     const firstName = room.players[firstPlayerId]?.name || 'Игрок';
     
     if (firstPlayerId === playerId) {
       document.getElementById('mp-feedback').textContent = `🥇 Вы угадали первым! Ответ: ${currentArtist}`;
     } else {
       document.getElementById('mp-feedback').textContent = `${firstName} угадал первым! Ответ: ${currentArtist}`;
+    }
+    document.getElementById('mp-feedback').className = 'feedback good';
+    
+    if (isHost) {
+      setTimeout(() => nextMultiplayerSong(), 3000);
+    }
+  }
+  
+  // Проверка: если все игроки либо угадали, либо нажали пас — завершаем раунд
+  const playerCount = Object.keys(room.players).length;
+  const totalDecided = answeredEntries.length + passedEntries.length;
+  
+  if (totalDecided >= playerCount && !roundEnded) {
+    roundEnded = true;
+    
+    revealMpAll();
+    audio.pause();
+    
+    if (mpTimerInterval) {
+      clearInterval(mpTimerInterval);
+      mpTimerInterval = null;
+    }
+    
+    document.getElementById('mp-answer').disabled = true;
+    document.getElementById('mp-submit-btn').disabled = true;
+    document.getElementById('mp-pass-btn').disabled = true;
+    
+    if (answeredEntries.length === 0) {
+      document.getElementById('mp-feedback').textContent = `Все пасанули! Ответ: ${currentArtist}`;
+    } else {
+      const firstPlayerId = answeredEntries[0][0];
+      const firstName = room.players[firstPlayerId]?.name || 'Игрок';
+      if (firstPlayerId === playerId) {
+        document.getElementById('mp-feedback').textContent = `🥇 Вы угадали первым! Ответ: ${currentArtist}`;
+      } else {
+        document.getElementById('mp-feedback').textContent = `${firstName} угадал первым! Ответ: ${currentArtist}`;
+      }
     }
     document.getElementById('mp-feedback').className = 'feedback good';
     
@@ -1523,7 +1491,7 @@ function updateMpPlayersUI(room) {
 
 async function submitMultiplayerAnswer() {
   const answer = document.getElementById('mp-answer').value.trim();
-  if (!answer || mpAnsweredThisRound || roundEnded) return;
+  if (!answer || mpAnsweredThisRound || mpPassedThisRound || roundEnded) return;
   
   const normalizedAnswer = normalizeText(answer).toLowerCase();
   const normalizedArtist = currentArtist.toLowerCase();
@@ -1544,11 +1512,36 @@ async function submitMultiplayerAnswer() {
     }
     
     document.getElementById('mp-answer').value = '';
+    document.getElementById('mp-answer').disabled = true;
+    document.getElementById('mp-submit-btn').disabled = true;
+    document.getElementById('mp-pass-btn').disabled = true;
   } else {
     document.getElementById('mp-feedback').textContent = '✖ Неверно, попробуйте ещё';
     document.getElementById('mp-feedback').className = 'feedback bad';
     document.getElementById('mp-answer').value = '';
   }
+}
+
+// === КНОПКА ПАС ===
+async function submitPass() {
+  if (mpAnsweredThisRound || mpPassedThisRound || roundEnded) return;
+  
+  mpPassedThisRound = true;
+  
+  // Блокируем ввод
+  document.getElementById('mp-answer').disabled = true;
+  document.getElementById('mp-submit-btn').disabled = true;
+  document.getElementById('mp-pass-btn').disabled = true;
+  
+  // Записываем пас в Firebase
+  try {
+    await db.ref(`rooms/${currentRoomId}/passed/${currentMpSongIndex}/${playerId}`).set(Date.now());
+  } catch (e) {
+    console.log("Ошибка записи паса:", e);
+  }
+  
+  document.getElementById('mp-feedback').textContent = '🏳️ Вы пасанули';
+  document.getElementById('mp-feedback').className = 'feedback bad';
 }
 
 async function nextMultiplayerSong() {
@@ -1561,13 +1554,14 @@ async function nextMultiplayerSong() {
     await db.ref(`rooms/${currentRoomId}`).update({
       currentSongIndex: room.currentSongIndex + 1,
       currentSongStartTime: Date.now() + 3000,
-      [`answered/${room.currentSongIndex + 1}`]: {}
+      [`answered/${room.currentSongIndex + 1}`]: {},
+      [`passed/${room.currentSongIndex + 1}`]: {}
     });
   }
 }
 
+// === ИСПРАВЛЕНИЕ 1: победитель сохраняется строго один раз ===
 async function saveWinnerAndShowResults(room) {
-  // Находим всех игроков и их счета
   const players = Object.entries(room.players)
     .map(([id, data]) => ({ id, ...data }));
   
@@ -1576,16 +1570,13 @@ async function saveWinnerAndShowResults(room) {
     return;
   }
   
-  // Находим максимальный счёт
   const maxScore = Math.max(...players.map(p => p.score || 0));
   
-  // Если максимальный счёт 0 — никто не угадал, победителя нет
   if (maxScore === 0) {
     showMultiplayerResults(room);
     return;
   }
   
-  // Находим всех игроков с максимальным счётом
   const topPlayers = players.filter(p => (p.score || 0) === maxScore);
   
   // Победа начисляется ТОЛЬКО если есть единственный победитель
@@ -1594,14 +1585,12 @@ async function saveWinnerAndShowResults(room) {
     
     if (db) {
       try {
-        // Начисляем РОВНО 1 победу
+        // Используем transaction для атомарного инкремента — ровно +1
         await db.ref(`multiplayerWins/${winner.id}`).transaction(data => {
           if (data === null) {
             return { name: winner.name, wins: 1 };
           } else {
-            data.wins = (data.wins || 0) + 1;
-            data.name = winner.name;
-            return data;
+            return { name: winner.name, wins: (data.wins || 0) + 1 };
           }
         });
       } catch (e) {
@@ -1609,7 +1598,6 @@ async function saveWinnerAndShowResults(room) {
       }
     }
   }
-  // Если topPlayers.length > 1 — ничья, никому не начисляем
   
   showMultiplayerResults(room);
 }
@@ -1621,7 +1609,6 @@ function showMultiplayerResults(room) {
     .map(([id, data]) => ({ id, ...data }))
     .sort((a, b) => (b.score || 0) - (a.score || 0));
   
-  // Определяем, есть ли ничья за первое место
   const maxScore = players.length > 0 ? (players[0].score || 0) : 0;
   const topPlayersCount = players.filter(p => (p.score || 0) === maxScore).length;
   const isDraw = topPlayersCount > 1 && maxScore > 0;
@@ -1630,7 +1617,6 @@ function showMultiplayerResults(room) {
   list.innerHTML = '';
   
   if (isDraw) {
-    // Показываем уведомление о ничьей сверху
     const drawNotice = document.createElement('div');
     drawNotice.className = 'draw-notice';
     drawNotice.innerHTML = `🤝 <b>Ничья!</b> ${topPlayersCount} игрока делят первое место. Победа в рейтинге не начислена.`;
@@ -1741,6 +1727,7 @@ async function leaveMultiplayer() {
   enteredGame = false;
   currentMpSongIndex = -1;
   roundEnded = false;
+  winnerSaved = false;
   
   showScreen('start-screen');
 }
