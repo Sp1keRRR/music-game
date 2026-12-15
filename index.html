@@ -230,7 +230,7 @@
   <p class="hint" style="margin-top: 20px;">
     Игра начинается, когда наберётся 3 игрока.<br>
     Если за 15 секунд найдётся только 2 — игра начнётся вдвоём.<br>
-    Если за 15 секунд вы останетесь один — запустится одиночная игра.
+    Если за 15 секунд вы останетесь один — вернётесь в главное меню.
   </p>
   <button class="secondary" onclick="leaveMatchmaking()" style="margin-top: 20px;">Отмена</button>
 </div>
@@ -630,6 +630,9 @@ async function showLeaderboard() {
   }
 }
 
+// ============================================================
+// === МУЛЬТИПЛЕЕР ===
+// ============================================================
 let currentRoomId = null;
 let isHost = false;
 let roomData = null;
@@ -647,6 +650,7 @@ let matchmakingCheckInterval = null;
 let cachedQueueData = null;
 let soloTriggered = false;
 let roomCreationTriggered = false;
+let roundEnded = false; // Флаг, что раунд уже завершён (кто-то угадал)
 
 function enterMatchmaking() {
   playerName = document.getElementById('player-name').value.trim() || 'Игрок';
@@ -716,7 +720,7 @@ function updateMatchmakingUI(count, players, now) {
   if (count === 1) {
     const waitTime = 15000 - (now - players[0].timestamp);
     const secondsLeft = Math.max(0, Math.ceil(waitTime / 1000));
-    timerEl.textContent = secondsLeft > 0 ? `Одиночная игра через ${secondsLeft}с...` : 'Запуск одиночной игры...';
+    timerEl.textContent = secondsLeft > 0 ? `Возврат в меню через ${secondsLeft}с...` : 'Возврат в главное меню...';
   } else if (count === 2) {
     const waitTime = 15000 - (now - players[1].timestamp);
     const secondsLeft = Math.max(0, Math.ceil(waitTime / 1000));
@@ -740,7 +744,7 @@ function handleLeaderLogic(players, now) {
     const waitTime = 15000 - (now - players[0].timestamp);
     if (waitTime <= 0) {
       soloTriggered = true;
-      startSoloFromMatchmaking();
+      exitMatchmakingNoPlayers(); // ИЗМЕНЕНО: больше не запускаем одиночную игру
     }
   }
 }
@@ -832,6 +836,7 @@ function enterLobby(roomId) {
   enteredCountdown = false;
   enteredGame = false;
   currentMpSongIndex = -1;
+  roundEnded = false;
   
   showScreen('lobby-screen');
   
@@ -907,7 +912,9 @@ function enterLobby(roomId) {
       } else if (room.currentSongIndex !== currentMpSongIndex) {
         startMultiplayerRound(room);
       }
-      updateMpAnsweredUI(room);
+      
+      // СЛЕДИМ ЗА ОТВЕТАМИ ВСЕ ИГРОКИ
+      handleAnsweredUpdate(room);
       updateMpPlayersUI(room);
     }
     
@@ -1026,6 +1033,8 @@ function startMultiplayerRound(room) {
     mpTimerInterval = null;
   }
   
+  roundEnded = false; // Сбрасываем флаг завершения раунда
+  
   const song = room.songs[room.currentSongIndex];
   currentArtist = song.artist;
   currentMpSongIndex = room.currentSongIndex;
@@ -1073,7 +1082,8 @@ function startMultiplayerRound(room) {
       timeLeft--;
       document.getElementById('mp-time').textContent = timeLeft;
       
-      if (timeLeft > 0 && timeLeft % 5 === 0 && localRevealedCount < shuffledIndices.length) {
+      // Раскрываем буквы каждые 5 секунд, только если раунд не завершён
+      if (!roundEnded && timeLeft > 0 && timeLeft % 5 === 0 && localRevealedCount < shuffledIndices.length) {
         const idx = shuffledIndices[localRevealedCount];
         const letters = document.querySelectorAll('#mp-letters .letter');
         if (letters[idx]) {
@@ -1083,12 +1093,20 @@ function startMultiplayerRound(room) {
         localRevealedCount++;
       }
       
-      if (timeLeft <= 0) {
+      // Если время вышло и раунд ещё не завершён — показываем ответ
+      if (timeLeft <= 0 && !roundEnded) {
         clearInterval(mpTimerInterval);
         mpTimerInterval = null;
-        document.querySelectorAll('#mp-letters .letter:not(.space)').forEach(el => el.classList.remove('hidden'));
+        audio.pause();
+        revealMpAll();
+        document.getElementById('mp-feedback').textContent = `⏱ Время вышло! Ответ: ${currentArtist}`;
+        document.getElementById('mp-feedback').className = 'feedback bad';
+        document.getElementById('mp-answer').disabled = true;
+        document.getElementById('mp-submit-btn').disabled = true;
+        roundEnded = true;
+        
         if (isHost) {
-          setTimeout(() => nextMultiplayerSong(), 2000);
+          setTimeout(() => nextMultiplayerSong(), 3000);
         }
       }
     }, 1000);
@@ -1098,6 +1116,62 @@ function startMultiplayerRound(room) {
     setTimeout(startPlay, waitTime);
   } else {
     startPlay();
+  }
+}
+
+// Раскрытие всех букв в мультиплеерных клетках
+function revealMpAll() {
+  document.querySelectorAll('#mp-letters .letter:not(.space)').forEach(el => el.classList.remove('hidden'));
+}
+
+// Обработка обновлений в answered для текущего раунда
+function handleAnsweredUpdate(room) {
+  const answered = room.answered?.[currentMpSongIndex] || {};
+  const entries = Object.entries(answered).sort((a, b) => a[1] - b[1]);
+  
+  // Обновляем список ответивших
+  const list = document.getElementById('mp-answered');
+  list.innerHTML = entries.map(([id, ts], i) => {
+    const name = room.players[id]?.name || 'Игрок';
+    const isFirst = i === 0;
+    return `<div style="color: ${isFirst ? '#ffd93d' : '#4ade80'}; margin: 2px 0;">${isFirst ? '🥇' : '✔'} ${escapeHtml(name)}</div>`;
+  }).join('');
+  
+  // Если кто-то ответил правильно (есть хотя бы одна запись) и раунд ещё не завершён
+  if (entries.length > 0 && !roundEnded) {
+    roundEnded = true;
+    
+    // Показываем ответ в клетках для ВСЕХ
+    revealMpAll();
+    
+    // Останавливаем трек
+    audio.pause();
+    
+    // Останавливаем таймер
+    if (mpTimerInterval) {
+      clearInterval(mpTimerInterval);
+      mpTimerInterval = null;
+    }
+    
+    // Блокируем ввод для всех
+    document.getElementById('mp-answer').disabled = true;
+    document.getElementById('mp-submit-btn').disabled = true;
+    
+    // Показываем feedback
+    const firstPlayerId = entries[0][0];
+    const firstName = room.players[firstPlayerId]?.name || 'Игрок';
+    
+    if (firstPlayerId === playerId) {
+      document.getElementById('mp-feedback').textContent = `🥇 Вы угадали первым! Ответ: ${currentArtist}`;
+    } else {
+      document.getElementById('mp-feedback').textContent = `${firstName} угадал первым! Ответ: ${currentArtist}`;
+    }
+    document.getElementById('mp-feedback').className = 'feedback good';
+    
+    // Хост через 3 секунды переходит к следующей песне
+    if (isHost) {
+      setTimeout(() => nextMultiplayerSong(), 3000);
+    }
   }
 }
 
@@ -1113,29 +1187,9 @@ function updateMpPlayersUI(room) {
   });
 }
 
-function updateMpAnsweredUI(room) {
-  const answered = room.answered?.[currentMpSongIndex] || {};
-  const list = document.getElementById('mp-answered');
-  const entries = Object.entries(answered).sort((a, b) => a[1] - b[1]);
-  list.innerHTML = entries.map(([id, ts], i) => {
-    const name = room.players[id]?.name || 'Игрок';
-    const isFirst = i === 0;
-    return `<div style="color: ${isFirst ? '#ffd93d' : '#4ade80'}; margin: 2px 0;">${isFirst ? '🥇' : '✔'} ${escapeHtml(name)}</div>`;
-  }).join('');
-  
-  const playerCount = Object.keys(room.players).length;
-  if (entries.length >= playerCount && isHost) {
-    if (mpTimerInterval) {
-      clearInterval(mpTimerInterval);
-      mpTimerInterval = null;
-    }
-    setTimeout(() => nextMultiplayerSong(), 2000);
-  }
-}
-
 async function submitMultiplayerAnswer() {
   const answer = document.getElementById('mp-answer').value.trim();
-  if (!answer || mpAnsweredThisRound) return;
+  if (!answer || mpAnsweredThisRound || roundEnded) return;
   
   const normalizedAnswer = normalizeText(answer).toLowerCase();
   const normalizedArtist = currentArtist.toLowerCase();
@@ -1143,24 +1197,22 @@ async function submitMultiplayerAnswer() {
   
   if (isCorrect) {
     mpAnsweredThisRound = true;
-    document.getElementById('mp-answer').disabled = true;
-    document.getElementById('mp-submit-btn').disabled = true;
     
     const answersRef = db.ref(`rooms/${currentRoomId}/answered/${currentMpSongIndex}`);
     const snapshot = await answersRef.once('value');
     const answers = snapshot.val() || {};
     const isFirst = Object.keys(answers).length === 0;
     
+    // Записываем свой ответ в Firebase — это триггерит handleAnsweredUpdate у всех
     await answersRef.child(playerId).set(Date.now());
     
     if (isFirst) {
+      // Начисляем себе очко
       await db.ref(`rooms/${currentRoomId}/players/${playerId}/score`).transaction(s => (s || 0) + 1);
-      document.getElementById('mp-feedback').textContent = '🥇 Верно! +1 очко (первый!)';
-    } else {
-      document.getElementById('mp-feedback').textContent = '✔ Верно, но не первый';
     }
-    document.getElementById('mp-feedback').className = 'feedback good';
+    
     document.getElementById('mp-answer').value = '';
+    // Feedback будет установлен в handleAnsweredUpdate
   } else {
     document.getElementById('mp-feedback').textContent = '✖ Неверно, попробуйте ещё';
     document.getElementById('mp-feedback').className = 'feedback bad';
@@ -1177,7 +1229,8 @@ async function nextMultiplayerSong() {
   } else {
     await db.ref(`rooms/${currentRoomId}`).update({
       currentSongIndex: room.currentSongIndex + 1,
-      currentSongStartTime: Date.now() + 3000
+      currentSongStartTime: Date.now() + 3000,
+      [`answered/${room.currentSongIndex + 1}`]: {} // Очищаем ответы для следующей песни
     });
   }
 }
@@ -1223,6 +1276,33 @@ async function leaveMatchmaking() {
   showScreen('start-screen');
 }
 
+// ИЗМЕНЕНО: больше не запускает одиночную игру, а возвращает в меню
+function exitMatchmakingNoPlayers() {
+  if (matchmakingCheckInterval) {
+    clearInterval(matchmakingCheckInterval);
+    matchmakingCheckInterval = null;
+  }
+  if (queueListener) {
+    db.ref('matchmaking/queue').off('value', queueListener);
+    queueListener = null;
+  }
+  if (assignmentListener) {
+    db.ref(`matchmaking/assignments/${playerId}`).off('value', assignmentListener);
+    assignmentListener = null;
+  }
+  
+  db.ref(`matchmaking/queue/${playerId}`).remove().catch(() => {});
+  db.ref(`matchmaking/queue/${playerId}`).onDisconnect().cancel().catch(() => {});
+  
+  showNotification(
+    'Не нашлись игроки',
+    'К сожалению, другие игроки не подключились. Возвращаемся в главное меню.',
+    () => {
+      showScreen('start-screen');
+    }
+  );
+}
+
 async function leaveMultiplayer() {
   if (roomListener) {
     db.ref(`rooms/${currentRoomId}`).off('value', roomListener);
@@ -1249,32 +1329,9 @@ async function leaveMultiplayer() {
   enteredCountdown = false;
   enteredGame = false;
   currentMpSongIndex = -1;
+  roundEnded = false;
   
   showScreen('start-screen');
-}
-
-function startSoloFromMatchmaking() {
-  if (matchmakingCheckInterval) {
-    clearInterval(matchmakingCheckInterval);
-    matchmakingCheckInterval = null;
-  }
-  if (queueListener) {
-    db.ref('matchmaking/queue').off('value', queueListener);
-    queueListener = null;
-  }
-  if (assignmentListener) {
-    db.ref(`matchmaking/assignments/${playerId}`).off('value', assignmentListener);
-    assignmentListener = null;
-  }
-  
-  db.ref(`matchmaking/queue/${playerId}`).remove().catch(() => {});
-  db.ref(`matchmaking/queue/${playerId}`).onDisconnect().cancel().catch(() => {});
-  
-  showNotification(
-    'Одиночная игра',
-    'Другие игроки не найдены. Запускаем одиночную игру.',
-    () => { initGame(); }
-  );
 }
 
 function showNotification(title, text, callback) {
