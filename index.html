@@ -383,8 +383,9 @@ let db = null;
 try {
   firebase.initializeApp(firebaseConfig);
   db = firebase.database();
+  console.log("✅ Firebase инициализирован успешно");
 } catch (e) {
-  console.log("Firebase ошибка:", e);
+  console.error("❌ Firebase ошибка:", e);
 }
 
 let playerId = localStorage.getItem('playerId') || 'p_' + Math.random().toString(36).substr(2, 9);
@@ -757,19 +758,57 @@ function showResults() {
   });
 }
 
-// === СОХРАНЕНИЕ ОЧКОВ ОДИНОЧНОЙ ИГРЫ ===
+// === СОХРАНЕНИЕ ОЧКОВ ОДИНОЧНОЙ ИГРЫ (С ЛОГИРОВАНИЕМ) ===
 async function saveAndShowLeaderboard() {
-  if (db) {
-    try {
-      await db.ref('scores').push().set({ 
-        name: playerName, 
-        score: score, 
-        date: Date.now() 
-      });
-    } catch (e) { 
-      console.log("Ошибка сохранения:", e); 
-    }
+  console.log("=== Сохранение результата ===");
+  console.log("Имя:", playerName);
+  console.log("Очки:", score);
+  console.log("Тип очков:", typeof score);
+  console.log("playerId:", playerId);
+  
+  if (!db) {
+    console.error("❌ Firebase не инициализирован");
+    alert("Ошибка: база данных не подключена");
+    showLeaderboard();
+    return;
   }
+  
+  if (!playerName || playerName.trim() === '') {
+    console.warn("⚠️ Пустое имя, используем 'Игрок'");
+    playerName = 'Игрок';
+  }
+  
+  if (typeof score !== 'number' || isNaN(score)) {
+    console.warn("⚠️ Очки не число:", score, "— обнуляем");
+    score = 0;
+  }
+  
+  if (score > 500) {
+    console.warn("⚠️ Очки больше 500, обрезаем до 500");
+    score = 500;
+  }
+  
+  const scoreData = { 
+    name: playerName.trim(), 
+    score: score, 
+    date: Date.now() 
+  };
+  
+  console.log("Данные для записи:", scoreData);
+  
+  try {
+    const newRef = db.ref('scores').push();
+    console.log("Создан новый ключ:", newRef.key);
+    
+    await newRef.set(scoreData);
+    console.log("✅ Результат успешно сохранён!");
+  } catch (e) {
+    console.error("❌ Ошибка сохранения:", e);
+    console.error("Код ошибки:", e.code);
+    console.error("Сообщение:", e.message);
+    alert("Ошибка сохранения: " + e.message + "\n\nПроверьте Firebase Rules!");
+  }
+  
   showLeaderboard();
 }
 
@@ -875,7 +914,7 @@ let cachedQueueData = null;
 let soloTriggered = false;
 let roomCreationTriggered = false;
 let roundEnded = false;
-let winnerSaved = false; // Защита от двойного начисления
+let winnerSaved = false;
 
 function enterMatchmaking() {
   playerName = document.getElementById('player-name').value.trim() || 'Игрок';
@@ -1144,7 +1183,6 @@ function enterLobby(roomId) {
       updateMpPlayersUI(room);
     }
     
-    // ИСПРАВЛЕНИЕ 1: защита от двойного начисления победы
     if (room.state === 'finished' && !winnerSaved) {
       winnerSaved = true;
       if (countdownInterval) {
@@ -1500,7 +1538,6 @@ async function submitMultiplayerAnswer() {
   }
 }
 
-// === КНОПКА ПАС ===
 async function submitPass() {
   if (mpAnsweredThisRound || mpPassedThisRound || roundEnded) return;
   
@@ -1536,9 +1573,7 @@ async function nextMultiplayerSong() {
   }
 }
 
-// === ИСПРАВЛЕНИЕ 1: победитель сохраняется строго один раз ===
 async function saveWinnerAndShowResults(room) {
-  // Дополнительная защита: проверяем, не обработана ли уже эта комната
   const processedRef = db.ref(`processedRooms/${currentRoomId}`);
   try {
     const alreadyProcessed = (await processedRef.once('value')).val();
@@ -1570,7 +1605,6 @@ async function saveWinnerAndShowResults(room) {
   if (topPlayers.length === 1) {
     const winner = topPlayers[0];
     
-    // Помечаем комнату как обработанную (до начисления победы!)
     try {
       await processedRef.set(true);
     } catch (e) {
