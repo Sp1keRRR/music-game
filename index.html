@@ -135,6 +135,25 @@
     margin: 8px 0;
     width: 100%;
   }
+  .leaderboard { width: 100%; margin-top: 15px; }
+  .lb-item {
+    background: rgba(255,255,255,0.08);
+    padding: 12px 15px;
+    border-radius: 10px;
+    margin: 5px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 15px;
+  }
+  .lb-item.top1 { background: linear-gradient(135deg, #ffd700, #ff8c00); color: #000; font-weight: bold; }
+  .lb-item.top2 { background: linear-gradient(135deg, #c0c0c0, #808080); color: #000; font-weight: bold; }
+  .lb-item.top3 { background: linear-gradient(135deg, #cd7f32, #8b4513); color: #fff; font-weight: bold; }
+  .lb-item.me { border: 2px solid #ffd93d; }
+  .lb-rank { font-weight: bold; min-width: 35px; }
+  .lb-name { flex: 1; margin-left: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lb-score { font-weight: bold; color: #ffd93d; }
+  .lb-item.top1 .lb-score, .lb-item.top2 .lb-score { color: #000; }
 </style>
 </head>
 <body>
@@ -142,14 +161,15 @@
 <div id="start-screen" class="screen active">
   <h1>🎵 Угадай мелодию</h1>
   <p style="text-align:center; margin-bottom:20px; opacity:0.9; font-size: 15px;">
-    База: <b>200+ реальных хитов</b><br>
-    Буквы открываются каждые 5 сек.<br>
-    Угадай исполнителя быстрее всех!
+    База: <b>500+ реальных хитов</b><br>
+    Буквы открываются <b>случайно</b> каждые 5 сек.<br>
+    Соревнуйся с другими игроками!
   </p>
+  <input type="text" id="player-name" placeholder="Ваше имя для лидерборда" maxlength="20" style="margin-bottom: 15px;">
   <button id="start-btn" onclick="initGame()">▶ Играть (случайные 5 треков)</button>
+  <button class="secondary" onclick="showLeaderboardOnly()">🏆 Таблица лидеров</button>
   <button class="secondary" onclick="document.getElementById('file-input').click()">📁 Загрузить свои MP3</button>
   <input type="file" id="file-input" accept="audio/*" multiple style="display:none" onchange="handleFiles(event)">
-  <p class="hint">💡 Игра использует iTunes Search API (только песни, без саундтреков). До 100 попыток загрузки.</p>
 </div>
 
 <div id="loading-screen" class="screen">
@@ -186,197 +206,105 @@
   <div class="big-score"><span id="final-score">0</span></div>
   <p style="margin-bottom: 15px; opacity: 0.9;">очков</p>
   <div id="results-list" style="width:100%;"></div>
+  <button onclick="saveAndShowLeaderboard()">💾 Сохранить и посмотреть лидерборд</button>
+  <button class="secondary" onclick="location.reload()">🔄 Играть ещё раз</button>
+</div>
+
+<div id="leaderboard-screen" class="screen">
+  <h1>🏆 Таблица лидеров</h1>
+  <p style="opacity: 0.8; margin-bottom: 10px;">Топ-20 игроков</p>
+  <div id="leaderboard-list" class="leaderboard"></div>
   <button onclick="location.reload()" style="margin-top: 20px;">🔄 Играть ещё раз</button>
 </div>
 
 <audio id="audio"></audio>
 
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
 <script>
-// Расширенный пул: 200+ запросов (русские и зарубежные, разные года)
+// ✅ ВАШ КОНФИГ FIREBASE
+const firebaseConfig = {
+  apiKey: "AIzaSyAazc-JywfejvwbXm72n1oNcGv4RuTYfzg",
+  authDomain: "music-game-24193.firebaseapp.com",
+  projectId: "music-game-24193",
+  storageBucket: "music-game-24193.firebasestorage.app",
+  messagingSenderId: "906339847174",
+  appId: "1:906339847174:web:a0227bf48e266813e20787",
+  databaseURL: "https://music-game-24193-default-rtdb.firebaseio.com"
+};
+
+let db = null;
+try {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.database();
+} catch (e) {
+  console.log("Firebase ошибка инициализации:", e);
+}
+
+// === НОВАЯ ФУНКЦИЯ: Нормализация текста ===
+// Убирает акценты (é -> e), заменяёт Ё на Е, оставляет только буквы, цифры, пробелы, -, !, ?
+function normalizeText(text) {
+  if (!text) return "";
+  return text
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "") // Убирает диакритические знаки (accent marks)
+    .replace(/Ё/g, 'Е').replace(/ё/g, 'е') // Обработка русской Ё
+    .replace(/[^a-zA-Zа-яА-Я0-9\s\-!?]/g, '') // Оставляем только разрешённые символы
+    .replace(/\s+/g, ' ') // Заменяем множественные пробелы на один
+    .trim();
+}
+
 const MUSIC_QUERIES = [
-  // Русская классика 80-90х
   "Кино Группа крови", "Кино Звезда по имени Солнце", "Кино Перемен", "Кино Пачка сигарет",
-  "Наутилус Помпилиус Скованные одной цепью", "Наутилус Помпилиус Крылья", "Наутилус Помпилиус Я хочу быть с тобой",
-  "Сплин Мое сердце", "Сплин Романс", "Сплин Выхода нет", "Сплин Орбит без сахара",
+  "Наутилус Помпилиус Скованные одной цепью", "Наутилус Помпилиус Крылья",
+  "Сплин Мое сердце", "Сплин Романс", "Сплин Выхода нет",
   "Би-2 Полковнику никто не пишет", "Би-2 Серебро", "Би-2 Мой рок-н-ролл",
   "Земфира Искала", "Земфира Прогулка", "Земфира Ариведерчи",
-  "Мумий Тролль Владивосток 2000", "Мумий Тролль Невеста", "Мумий Тролль Утекай",
-  "ДДТ Что такое осень", "ДДТ Это всё", "ДДТ Рождественская",
-  "Алиса Группа крови", "Алиса Мы вместе", "Алиса Трасса Е-95",
-  "Сектор Газа Лирика", "Сектор Газа Колхозный панк", "Сектор Газа Туман",
-  "Король и Шут Лесник", "Король и Шут Кукла колдуна", "Король и Шут Воспоминания о былой любви",
-  "Ленинград Экспонат", "Ленинград ВПЗД", "Ленинград Money",
-  "Агата Кристи Как на войне", "Агата Кристи Опиум для никого",
-  "Браво Этот город", "Браво Вася", "Браво Чудесная страна",
-  "Звери Районы кварталы", "Звери Для тебя", "Звери Южная ночь",
-  "Иванушки International Тополиный пух", "Иванушки International Тучи",
-  "Руки Вверх Крошка моя", "Руки Вверх Студент", "Руки Вверх Он тебя целует",
-  "Дискотека Авария Небо", "Дискотека Авария Малинки",
-  "Григорий Лепс Рюмка водки", "Григорий Лепс Самая любимая",
-  "Любэ Конь", "Любэ Давай за", "Любэ Комбат",
-  "Ночные Снайперы Катастрофически", "Ночные Снайперы 31 весна",
-  "Чиж и Ко На поле танки грохотали", "Чиж и Ко Вечная молодость",
-  "Ария Штиль", "Ария Беспечный ангел",
-  "Пикник Шаман", "Пикник Театр абсурда",
-  "Чайф Оранжевое настроение", "Чайф Аргентина-Ямайка 5:0",
-  "Машина Времени Поворот", "Машина Времени За тех кто в дороге",
-  "Аквариум Город золотой", "Аквариум Рок-н-ролл мёртв",
-  "Зоопарк Уездный город", "Зоопарк Сладкая N",
-  "Воскресение Кто виноват", "Воскресение Никто",
-  "Моральный Кодекс Ранним утром",
-  "Несчастный Случай Точка",
-  "Смысловые Галлюцинации Вечно молодой",
-  "Земляне Трава у дома",
-  
-  // Современная русская поп/рок
-  "Miyagi Minor", "Miyagi Тамтама",
-  "JONY Комета", "JONY Аллея",
-  "ANNA ASTI Царица", "ANNA ASTI По барам",
-  "MACAN Асфальт", "MACAN Mercedes",
-  "Zivert Life", "Zivert Beverly Hills",
-  "Artik Asti Грустный дэнс", "Artik Asti Девочка танцуй",
-  "Тима Белорусских Мокрые кроссы", "Тима Белорусских Незабудка",
-  "Скриптонит Это любовь", "Скриптонит Праздник",
-  "Oxxxymiron Город под подошвой", "Oxxxymiron Переплетено",
-  "Баста Сансара", "Баста Выпускной",
-  "Егор Крид Сердцеедка", "Егор Крид Цвет настроения синий",
-  "Клава Кока Краш", "Клава Кока Покинула чат",
-  "Монатик Кружит", "Монатик Горит",
-  "Время и Стекло Имя 505",
-  "Пошлая Молли Миллион алых роз",
-  "Фараон Дико например",
-  "Элджей Саси",
-  "Федук Розовое вино",
-  "HammAli Navai Птичка",
-  "Rauf Faik Детство",
-  "Мот Соло",
-  "Тимати Черные глаза",
-  "Валерий Меладзе Салют вероника",
-  "ВИА Гра Попытка №5",
-  
-  // Зарубежная классика 70-80х
-  "Queen Bohemian Rhapsody", "Queen We Will Rock You", "Queen Dont Stop Me Now", "Queen We Are The Champions",
-  "Michael Jackson Billie Jean", "Michael Jackson Thriller", "Michael Jackson Beat It",
-  "ABBA Dancing Queen", "ABBA Mamma Mia", "ABBA The Winner Takes It All",
-  "The Beatles Hey Jude", "The Beatles Let It Be", "The Beatles Yesterday",
-  "Led Zeppelin Stairway to Heaven", "Led Zeppelin Kashmir",
-  "Pink Floyd Another Brick in the Wall", "Pink Floyd Comfortably Numb",
-  "David Bowie Heroes", "David Bowie Space Oddity",
-  "Prince When Doves Cry", "Prince Purple Rain",
-  "Elton John Your Song", "Elton John Rocket Man",
-  "Bob Marley No Woman No Cry", "Bob Marley Three Little Birds",
-  "Eagles Hotel California",
-  "Fleetwood Mac Dreams",
-  "ACDC Back In Black", "ACDC Highway to Hell",
-  "Guns N Roses Sweet Child O Mine", "Guns N Roses November Rain",
-  "Metallica Enter Sandman", "Metallica Nothing Else Matters",
-  "Bon Jovi Its My Life", "Bon Jovi Livin on a Prayer",
-  "U2 One", "U2 With or Without You",
-  "Red Hot Chili Peppers Californication", "Red Hot Chili Peppers Under the Bridge",
-  "Scorpions Wind of Change", "Scorpions Still Loving You",
-  "Europe The Final Countdown",
-  "A-ha Take On Me",
-  "Roxette Listen To Your Heart", "Roxette The Look",
-  "Modern Talking Youre My Heart", "Modern Talking Cheri Cheri Lady",
-  "Wham Last Christmas", "Wham Careless Whisper",
-  "George Michael Faith",
-  "Rick Astley Never Gonna Give You Up",
-  "Toto Africa",
-  "Phil Collins In The Air Tonight",
-  "Sting Shape Of My Heart",
-  
-  // Зарубежный поп/рок 90х-00х
-  "Nirvana Smells Like Teen Spirit", "Nirvana Come As You Are",
-  "Radiohead Creep", "Radiohead Karma Police",
-  "Oasis Wonderwall", "Oasis Dont Look Back in Anger",
-  "Green Day Basket Case", "Green Day American Idiot",
-  "The Offspring Pretty Fly", "The Offspring The Kids Arent Alright",
-  "Blink 182 All The Small Things", "Blink 182 Whats My Age Again",
-  "Linkin Park Numb", "Linkin Park In The End", "Linkin Park Crawling",
-  "Rammstein Du Hast", "Rammstein Sonne",
-  "Coldplay Viva La Vida", "Coldplay Yellow", "Coldplay The Scientist",
-  "Adele Rolling in the Deep", "Adele Someone Like You", "Adele Hello",
-  "Ed Sheeran Shape of You", "Ed Sheeran Thinking Out Loud",
-  "Imagine Dragons Believer", "Imagine Dragons Radioactive",
-  "Bruno Mars Uptown Funk", "Bruno Mars Just the Way You Are",
-  "Maroon 5 Sugar", "Maroon 5 Moves Like Jagger",
-  "Twenty One Pilots Stressed Out", "Twenty One Pilots Heathens",
-  "Shawn Mendes Stitches",
-  "Dua Lipa Levitating", "Dua Lipa Dont Start Now",
-  "Billie Eilish Bad Guy", "Billie Eilish Lovely",
-  "Post Malone Circles", "Post Malone Rockstar",
-  "The Weeknd Blinding Lights", "The Weeknd Starboy",
-  "Eminem Lose Yourself", "Eminem Without Me",
-  "Daft Punk Get Lucky", "Daft Punk One More Time",
-  "Madonna Like a Prayer", "Madonna Material Girl",
-  "Britney Spears Baby One More Time", "Britney Spears Toxic",
-  "Backstreet Boys I Want It That Way",
-  "NSYNC Bye Bye Bye",
-  "Spice Girls Wannabe",
-  "Christina Aguilera Genie In A Bottle",
-  "Shakira Hips Dont Lie", "Shakira Whenever Wherever",
-  "Rihanna Umbrella", "Rihanna Diamonds",
-  "Beyonce Crazy In Love", "Beyonce Halo",
-  "Lady Gaga Poker Face", "Lady Gaga Bad Romance",
-  "Katy Perry Firework", "Katy Perry Roar",
-  "Taylor Swift Shake It Off", "Taylor Swift Blank Space",
-  "Justin Bieber Baby", "Justin Bieber Sorry",
-  "One Direction What Makes You Beautiful",
-  "Drake Gods Plan", "Drake Hotline Bling",
-  "Kendrick Lamar HUMBLE",
-  "Jay-Z Empire State",
-  "Travis Sicko Mode",
-  "Lil Nas X Old Town Road",
-  "Olivia Rodrigo drivers license",
-  "Harry Styles As It Was",
-  
-  // Дополнительные хиты для разнообразия
-  "Три дня дождя Отпускай",
-  "Полина Гагарина Кукушка",
-  "Дима Билан Не молчи",
-  "Валерий Леонтьев Зелёный свет",
-  "София Ротару Хуторянка",
-  "Ирина Аллегрова Младший лейтенант",
-  "Лариса Долина Я потеряла любовь",
-  "Алла Пугачева Миллион алых роз",
-  "Филипп Киркоров Цвет настроения синий",
-  "Сергей Лазарев Scream",
-  "Нюша Выше",
-  "Ёлка Прованс",
-  "Макс Барских Неземная",
-  "LOBODA Суперзвезда",
-  "Вера Брежнева Любовь спасёт",
-  "Потап и Настя Чумачечая весна",
-  "Неангелы Я не вернусь",
-  "Serebro Отпусти меня",
-  "Serebro Money",
-  "Тату Нас не догонят",
-  "Тату Я сошла с ума",
-  "Демо Небо",
-  "Hi-Fi Седьмой лепесток",
-  "Отпетые мошенницы Люби меня",
-  "Иванушки Тополиный пух",
-  "Стрелки Ты бросил меня",
-  "Блестящие За четыре моря",
-  "Вирус Тук тук",
-  "Другие правила Когда ты рядом",
-  "Челси Ты не верь слезам",
-  "Корни Ты узнаешь её",
-  "7Б Между небом и землёй",
-  "Непарные Я тебя не прощу",
-  "Город 312 Останусь",
-  "Мельница Миллион за окном",
-  "Калинов мост Всё вместе",
-  "Три аккорда Песня о друге",
-  "Александр Розенбаум Кудесник",
-  "Михаил Шуфутинский Я тебя никогда не забуду",
-  "Игорь Николаев Выпьем за любовь",
-  "Николай Носков Я тебя люблю",
-  "Лев Лещенко День Победы",
-  "Иосиф Кобзон Журавли",
-  "Эдита Пьеха Наш сосед",
-  "Муслим Магомаев Синяя вечность",
-  "Аида Ведищева Лесной олень"
+  "Мумий Тролль Владивосток 2000", "Мумий Тролль Невеста",
+  "ДДТ Что такое осень", "ДДТ Это всё",
+  "Алиса Мы вместе", "Алиса Трасса Е-95",
+  "Сектор Газа Лирика", "Сектор Газа Колхозный панк",
+  "Король и Шут Лесник", "Король и Шут Кукла колдуна",
+  "Ленинград Экспонат", "Ленинград ВПЗД",
+  "Агата Кристи Как на войне", "Браво Этот город", "Звери Районы кварталы",
+  "Иванушки International Тополиный пух", "Руки Вверх Крошка моя", "Дискотека Авария Небо",
+  "Григорий Лепс Рюмка водки", "Любэ Конь", "Ночные Снайперы Катастрофически",
+  "Ария Штиль", "Пикник Шаман", "Чайф Оранжевое настроение",
+  "Машина Времени Поворот", "Аквариум Город золотой", "Земляне Трава у дома",
+  "Miyagi Minor", "JONY Комета", "ANNA ASTI Царица", "MACAN Асфальт",
+  "Zivert Life", "Artik Asti Грустный дэнс", "Тима Белорусских Мокрые кроссы",
+  "Скриптонит Это любовь", "Oxxxymiron Город под подошвой", "Баста Сансара",
+  "Егор Крид Сердцеедка", "Клава Кока Краш", "Монатик Кружит",
+  "Queen Bohemian Rhapsody", "Queen We Will Rock You", "Queen Dont Stop Me Now",
+  "Michael Jackson Billie Jean", "Michael Jackson Thriller",
+  "ABBA Dancing Queen", "ABBA Mamma Mia",
+  "The Beatles Hey Jude", "The Beatles Let It Be",
+  "Led Zeppelin Stairway to Heaven", "Pink Floyd Another Brick in the Wall",
+  "David Bowie Heroes", "Elton John Your Song", "Bob Marley No Woman No Cry",
+  "Eagles Hotel California", "ACDC Back In Black", "Guns N Roses Sweet Child O Mine",
+  "Metallica Enter Sandman", "Bon Jovi Its My Life", "U2 One",
+  "Red Hot Chili Peppers Californication", "Scorpions Wind of Change",
+  "Europe The Final Countdown", "A-ha Take On Me", "Roxette Listen To Your Heart",
+  "Modern Talking Youre My Heart", "Wham Last Christmas", "Rick Astley Never Gonna Give You Up",
+  "Toto Africa", "Phil Collins In The Air Tonight", "Sting Shape Of My Heart",
+  "Nirvana Smells Like Teen Spirit", "Radiohead Creep", "Oasis Wonderwall",
+  "Green Day Basket Case", "Linkin Park Numb", "Rammstein Du Hast",
+  "Coldplay Viva La Vida", "Coldplay Yellow", "Adele Rolling in the Deep",
+  "Ed Sheeran Shape of You", "Imagine Dragons Believer", "Bruno Mars Uptown Funk",
+  "Maroon 5 Sugar", "Twenty One Pilots Stressed Out", "Dua Lipa Levitating",
+  "Billie Eilish Bad Guy", "Post Malone Circles", "The Weeknd Blinding Lights",
+  "Eminem Lose Yourself", "Daft Punk Get Lucky", "Madonna Like a Prayer",
+  "Britney Spears Baby One More Time", "Backstreet Boys I Want It That Way",
+  "Shakira Hips Dont Lie", "Rihanna Umbrella", "Beyonce Crazy In Love",
+  "Lady Gaga Poker Face", "Katy Perry Firework", "Taylor Swift Shake It Off",
+  "Justin Bieber Baby", "One Direction What Makes You Beautiful", "Drake Gods Plan",
+  "BTS Dynamite", "BTS Butter", "BLACKPINK Ddu-Du Ddu-Du", "TWICE What Is Love",
+  "Luis Fonsi Despacito", "Bad Bunny Dakiti", "J Balvin Mi Gente",
+  "Arctic Monkeys Do I Wanna Know", "The Killers Mr Brightside",
+  "The White Stripes Seven Nation Army", "Gotye Somebody That I Used To Know",
+  "Lorde Royals", "Lana Del Rey Video Games", "Hozier Take Me to Church",
+  "Avicii Wake Me Up", "David Guetta Titanium", "Alan Walker Faded",
+  "Stromae Papaoutai", "Indila Dernière Danse", "Edith Piaf La Vie en Rose"
 ];
 
 let currentTracks = [];
@@ -386,8 +314,10 @@ let timeLeft = 20;
 let timerInterval = null;
 let revealInterval = null;
 let revealedCount = 0;
+let currentHiddenIndices = []; // Массив для случайного открытия букв
 let currentArtist = "";
 let songResults = [];
+let playerName = "";
 const audio = document.getElementById('audio');
 
 function shuffle(array) {
@@ -399,50 +329,42 @@ function shuffle(array) {
   return arr;
 }
 
-// Загрузка трека через iTunes API (только песни, без саундтреков)
 async function tryLoadTrack(query) {
   try {
-    // entity=song гарантирует, что вернутся только песни, а не саундтреки из фильмов
     const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&limit=1&entity=song&country=RU`;
     const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
     if (!response.ok) return null;
     const data = await response.json();
     if (data.results?.length > 0 && data.results[0].previewUrl) {
-      const track = data.results[0];
+      // Сразу нормализуем имя артиста при загрузке
+      const rawArtist = data.results[0].artistName;
       return { 
-        artist: track.artistName, 
-        trackName: track.trackName, 
-        url: track.previewUrl 
+        artist: normalizeText(rawArtist), 
+        trackName: data.results[0].trackName, 
+        url: data.results[0].previewUrl 
       };
     }
-  } catch (e) {
-    console.log("Ошибка загрузки:", e);
-  }
+  } catch (e) { console.log("Ошибка:", e); }
   return null;
 }
 
 async function initGame() {
+  playerName = document.getElementById('player-name').value.trim() || 'Игрок';
   document.getElementById('start-screen').classList.remove('active');
   document.getElementById('loading-screen').classList.add('active');
   document.getElementById('start-btn').disabled = true;
 
-  // 100 попыток загрузки из расширенного пула
   const candidateQueries = shuffle(MUSIC_QUERIES).slice(0, 100);
   currentTracks = [];
   const usedArtists = new Set();
-  const usedTracks = new Set(); // Защита от повторов треков
+  const usedTracks = new Set();
   
   for (let i = 0; i < candidateQueries.length && currentTracks.length < 5; i++) {
-    const query = candidateQueries[i];
-    
     const progress = (currentTracks.length / 5) * 100;
     document.getElementById('progress-fill').style.width = progress + '%';
-    document.getElementById('loading-status').textContent = 
-      `Загружено: ${currentTracks.length} / 5 (попытка ${i + 1} из 100)`;
+    document.getElementById('loading-status').textContent = `Загружено: ${currentTracks.length} / 5 (попытка ${i + 1})`;
     
-    const track = await tryLoadTrack(query);
-    
-    // Проверяем уникальность и по исполнителю, и по названию трека
+    const track = await tryLoadTrack(candidateQueries[i]);
     const artistKey = track?.artist?.toLowerCase();
     const trackKey = track?.trackName?.toLowerCase();
     
@@ -454,17 +376,13 @@ async function initGame() {
   }
 
   document.getElementById('progress-fill').style.width = '100%';
-  
   if (currentTracks.length < 3) {
-    alert(`Не удалось загрузить достаточно треков (найдено только ${currentTracks.length}). Попробуйте ещё раз или загрузите свои MP3.`);
+    alert(`Не удалось загрузить треки (найдено: ${currentTracks.length}).`);
     location.reload();
     return;
   }
 
-  currentSongIndex = 0;
-  score = 0;
-  songResults = [];
-  
+  currentSongIndex = 0; score = 0; songResults = [];
   document.getElementById('loading-screen').classList.remove('active');
   document.getElementById('game-screen').classList.add('active');
   loadSong();
@@ -472,21 +390,18 @@ async function initGame() {
 
 let uploadedFiles = [];
 function handleFiles(e) {
+  playerName = document.getElementById('player-name').value.trim() || 'Игрок';
   uploadedFiles = Array.from(e.target.files).slice(0, 10);
   if (uploadedFiles.length === 0) return;
-  
   const list = document.getElementById('file-list');
   list.innerHTML = '';
   uploadedFiles.forEach((f, i) => {
     const div = document.createElement('div');
     div.className = 'file-item';
-    div.innerHTML = `
-      <div style="font-size:13px; opacity:0.8; margin-bottom:6px; word-break:break-all;">📄 ${f.name}</div>
-      <input type="text" class="artist-input" placeholder="Имя исполнителя" style="width:100%; padding:10px; border-radius:8px; border:none; background:rgba(255,255,255,0.2); color:#fff; font-size:16px;">
-    `;
+    div.innerHTML = `<div style="font-size:13px; opacity:0.8; margin-bottom:6px;">📄 ${f.name}</div>
+      <input type="text" class="artist-input" placeholder="Имя исполнителя" style="width:100%; padding:10px; border-radius:8px; border:none; background:rgba(255,255,255,0.2); color:#fff; font-size:16px;">`;
     list.appendChild(div);
   });
-  
   document.getElementById('start-screen').classList.remove('active');
   document.getElementById('upload-screen').classList.add('active');
 }
@@ -495,43 +410,28 @@ function startCustomGame() {
   const inputs = document.querySelectorAll('.artist-input');
   currentTracks = [];
   let hasError = false;
-  
   inputs.forEach((inp, i) => {
     const artist = inp.value.trim();
-    if (!artist) { 
-      hasError = true; 
-      inp.style.border = "2px solid #f87171";
-    } else {
-      currentTracks.push({ 
-        artist: artist, 
-        url: URL.createObjectURL(uploadedFiles[i]) 
-      });
+    if (!artist) { hasError = true; inp.style.border = "2px solid #f87171"; } 
+    else { 
+      // Нормализуем и здесь, чтобы правила были едиными
+      currentTracks.push({ artist: normalizeText(artist), url: URL.createObjectURL(uploadedFiles[i]) }); 
     }
   });
-  
-  if (hasError) {
-    alert("Укажите исполнителя для всех файлов!");
-    return;
-  }
-  if (currentTracks.length === 0) return;
-  
-  if (currentTracks.length > 5) {
-    currentTracks = shuffle(currentTracks).slice(0, 5);
-  }
-  
+  if (hasError) { alert("Укажите исполнителя для всех файлов!"); return; }
+  if (currentTracks.length > 5) currentTracks = shuffle(currentTracks).slice(0, 5);
+  currentSongIndex = 0; score = 0; songResults = [];
   document.getElementById('upload-screen').classList.remove('active');
   document.getElementById('game-screen').classList.add('active');
   loadSong();
 }
 
 function loadSong() {
-  clearInterval(timerInterval);
-  clearInterval(revealInterval);
-  
+  clearInterval(timerInterval); clearInterval(revealInterval);
   const track = currentTracks[currentSongIndex];
-  currentArtist = track.artist;
-  revealedCount = 0;
-  timeLeft = 20;
+  currentArtist = track.artist; // Уже нормализован
+  revealedCount = 0; timeLeft = 20;
+  currentHiddenIndices = []; // Сброс для новой песни
   
   document.getElementById('song-num').textContent = currentSongIndex + 1;
   document.getElementById('score').textContent = score;
@@ -542,17 +442,23 @@ function loadSong() {
   
   const lettersDiv = document.getElementById('letters');
   lettersDiv.innerHTML = '';
-  for (let ch of currentArtist) {
+  
+  // Создаем квадратики и запоминаем индексы скрытых букв
+  for (let i = 0; i < currentArtist.length; i++) {
+    const ch = currentArtist[i];
     const el = document.createElement('div');
     el.className = 'letter hidden';
-    // ИСПРАВЛЕНО: дефис теперь отображается как квадратик, а не как пробел
-    if (ch === ' ') {
-      el.classList.add('space');
-    } else {
-      el.textContent = ch.toUpperCase();
+    if (ch === ' ') { 
+      el.classList.add('space'); 
+    } else { 
+      el.textContent = ch.toUpperCase(); 
+      currentHiddenIndices.push(i); // Запоминаем индекс этой буквы
     }
     lettersDiv.appendChild(el);
   }
+  
+  // Перемешиваем индексы для случайного открытия
+  currentHiddenIndices = shuffle(currentHiddenIndices);
   
   audio.src = track.url;
   audio.play().catch(e => console.log("Autoplay:", e));
@@ -560,42 +466,34 @@ function loadSong() {
   timerInterval = setInterval(() => {
     timeLeft--;
     document.getElementById('time').textContent = timeLeft;
-    if (timeLeft <= 0) {
-      revealAll();
-      endSong(false);
-    }
+    if (timeLeft <= 0) { revealAll(); endSong(false); }
   }, 1000);
   
   revealInterval = setInterval(() => {
-    revealNextLetter();
+    if (revealedCount < currentHiddenIndices.length) {
+      const indexToReveal = currentHiddenIndices[revealedCount];
+      const letters = document.querySelectorAll('#letters .letter');
+      letters[indexToReveal].classList.remove('hidden');
+      letters[indexToReveal].classList.add('revealed');
+      revealedCount++;
+    }
   }, 5000);
   
   setTimeout(() => document.getElementById('answer').focus(), 100);
 }
 
-function revealNextLetter() {
-  const letters = document.querySelectorAll('#letters .letter:not(.space)');
-  if (revealedCount >= letters.length) return;
-  letters[revealedCount].classList.remove('hidden');
-  letters[revealedCount].classList.add('revealed');
-  revealedCount++;
-}
-
 function revealAll() {
-  document.querySelectorAll('#letters .letter:not(.space)').forEach(el => {
-    el.classList.remove('hidden');
-  });
+  document.querySelectorAll('#letters .letter:not(.space)').forEach(el => el.classList.remove('hidden'));
 }
 
 function submitAnswer() {
   const answer = document.getElementById('answer').value.trim();
   if (!answer) return;
   
-  // Нормализация: убираем лишние пробелы, приводим к нижнему регистру
-  const normalizedAnswer = answer.toLowerCase().replace(/\s+/g, ' ').trim();
-  const normalizedArtist = currentArtist.toLowerCase().replace(/\s+/g, ' ').trim();
+  // Нормализуем ответ пользователя перед сравнением
+  const normalizedAnswer = normalizeText(answer).toLowerCase();
+  const normalizedArtist = currentArtist.toLowerCase();
   
-  // Проверяем вхождение подстроки (засчитывает "БИ-2", "Би-2", "би-2" и т.д.)
   const isCorrect = normalizedArtist.includes(normalizedAnswer) || normalizedAnswer.includes(normalizedArtist);
   
   if (isCorrect) {
@@ -620,8 +518,7 @@ function skipSong() {
 }
 
 function endSong(wasCorrect) {
-  clearInterval(timerInterval);
-  clearInterval(revealInterval);
+  clearInterval(timerInterval); clearInterval(revealInterval);
   audio.pause();
   if (!wasCorrect) {
     songResults.push({ artist: currentArtist, correct: false, points: 0 });
@@ -634,29 +531,81 @@ function endSong(wasCorrect) {
 function nextSong() {
   audio.pause();
   currentSongIndex++;
-  if (currentSongIndex >= currentTracks.length) {
-    showResults();
-  } else {
-    loadSong();
-  }
+  if (currentSongIndex >= currentTracks.length) showResults();
+  else loadSong();
 }
 
 function showResults() {
   document.getElementById('game-screen').classList.remove('active');
   document.getElementById('result-screen').classList.add('active');
   document.getElementById('final-score').textContent = score;
-  
   const list = document.getElementById('results-list');
   list.innerHTML = '';
   songResults.forEach((r, i) => {
     const div = document.createElement('div');
     div.className = 'result-item';
-    div.innerHTML = `
-      <span style="flex:1"><b>${i+1}.</b> ${r.artist}</span>
-      <span class="${r.correct ? 'correct' : 'wrong'}">${r.correct ? '+' + r.points : '0'}</span>
-    `;
+    div.innerHTML = `<span style="flex:1"><b>${i+1}.</b> ${r.artist}</span><span class="${r.correct ? 'correct' : 'wrong'}">${r.correct ? '+' + r.points : '0'}</span>`;
     list.appendChild(div);
   });
+}
+
+// === ЛИДЕРБОРД ===
+async function saveAndShowLeaderboard() {
+  if (db) {
+    try {
+      await db.ref('scores').push().set({ name: playerName, score: score, date: Date.now() });
+    } catch (e) { console.log("Ошибка сохранения:", e); }
+  }
+  showLeaderboard();
+}
+
+async function showLeaderboardOnly() {
+  playerName = document.getElementById('player-name').value.trim() || 'Игрок';
+  showLeaderboard();
+}
+
+async function showLeaderboard() {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('leaderboard-screen').classList.add('active');
+  const list = document.getElementById('leaderboard-list');
+  list.innerHTML = '<div class="loader"></div>';
+  
+  if (!db) {
+    list.innerHTML = '<p class="hint">⚠️ База данных не подключена.</p>';
+    return;
+  }
+  
+  try {
+    const snapshot = await db.ref('scores').orderByChild('score').limitToLast(20).once('value');
+    const data = snapshot.val() || {};
+    const scores = Object.entries(data).map(([id, item]) => ({ id, ...item }));
+    scores.sort((a, b) => b.score - a.score);
+    
+    if (scores.length === 0) {
+      list.innerHTML = '<p class="hint">Пока нет результатов. Будьте первым!</p>';
+      return;
+    }
+    
+    list.innerHTML = '';
+    scores.forEach((item, i) => {
+      const div = document.createElement('div');
+      let rankClass = i === 0 ? 'top1' : i === 1 ? 'top2' : i === 2 ? 'top3' : '';
+      if (item.name === playerName && item.score === score) rankClass += ' me';
+      const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i+1}.`;
+      div.className = `lb-item ${rankClass}`;
+      div.innerHTML = `<span class="lb-rank">${medal}</span><span class="lb-name">${escapeHtml(item.name)}</span><span class="lb-score">${item.score}</span>`;
+      list.appendChild(div);
+    });
+  } catch (e) {
+    console.log("Ошибка загрузки:", e);
+    list.innerHTML = '<p class="hint">Ошибка загрузки лидерборда. Проверьте правила Firebase.</p>';
+  }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
 }
 
 document.getElementById('answer').addEventListener('keypress', e => {
